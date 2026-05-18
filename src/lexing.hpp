@@ -23,6 +23,10 @@
 
 namespace golite {
 
+template <> struct Compiler<Phase::Lexing> {
+    LexemeStream lexemes;
+};
+
 [[nodiscard]] inline auto lex(const std::filesystem::path &path)
     -> std::expected<Compiler<Phase::Lexing>, Diags> {
     auto file = std::ifstream{path};
