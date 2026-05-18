@@ -12,8 +12,8 @@ build:
     cmake -DCMAKE_BUILD_TYPE=Release -S {{ SOURCE }} -B {{ BUILD }}
     cmake --build {{ BUILD }}
 
-run:
-    {{ BUILD }}{{ BINARY }}
+run *ARGS:
+    {{ BUILD }}{{ BINARY }} {{ ARGS }}
 
 clean:
     rm -rf {{ BUILD }}
