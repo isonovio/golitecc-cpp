@@ -1,4 +1,5 @@
 BINARY := "main"
+BUILD := "../build/"
 
 check:
     #!/bin/sh
@@ -7,11 +8,11 @@ check:
         | xargs -0 -n1 include-what-you-use -isysroot $SDK_PATH -x c++-header -std=c++23 --
 
 build: check
-    cmake -DCMAKE_BUILD_TYPE=Release -S . -B ./build
-    cmake --build ./build
+    cmake -DCMAKE_BUILD_TYPE=Release -S . -B {{ BUILD }}
+    cmake --build {{ BUILD }}
 
 run: build
-    ./build/{{ BINARY }}
+    {{ BUILD }}{{ BINARY }}
 
 clean:
-    rm -rf ./build
+    rm -rf {{ BUILD }}
