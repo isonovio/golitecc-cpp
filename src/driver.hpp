@@ -1,4 +1,6 @@
 #pragma once
+#include "compiler_diag.hpp"
+#include "lexing.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -47,8 +49,15 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
 }
 
 inline auto run(const Args &args) -> void {
-    // TODO: lex(args.source_path), then parse, sema, ...
-    std::println("golitecc: compiling {}", args.source_path.string());
+    auto result = lex(args.source_path);
+    if (!result) {
+        print_diags(result.error());
+        std::exit(1);
+    }
+    if (args.show_lexemes) {
+        result->lexemes.print();
+    }
+    // TODO: parse(std::move(*result))
 }
 
 } // namespace golite
