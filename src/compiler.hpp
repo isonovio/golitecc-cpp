@@ -1,6 +1,5 @@
 #pragma once
 #include "compiler_phase.hpp"
-#include "lexeme_stream.hpp"
 
 namespace golite {
 
