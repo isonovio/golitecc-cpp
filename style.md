@@ -8,7 +8,10 @@ auto foo(Arg1 a1, Arg2 a2, ...) -> ReturnType {}
 auto v = std::vector{1, 2, 3};
 ```
 - prefer modern alternatives
-    - `std::print`, `std::format`
+    - e.g., `std::print`, `std::format`
+
+- use namespaces instead of prefixes
+    - e.g., `sema::Type` instead of `SemaType`
 
 ## project
 - small headers + do one thing
