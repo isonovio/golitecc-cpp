@@ -14,5 +14,5 @@ auto v = std::vector{1, 2, 3};
     - e.g., `sema::Type` instead of `SemaType`
 
 ## project
-- small headers + do one thing
+- split code into small headers files, each only doing one thing
 - overall namespace `golite`
