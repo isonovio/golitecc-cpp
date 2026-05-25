@@ -51,30 +51,6 @@ inline auto sema_to_llvm(const sema::Type &ty) -> llvm::Type {
         ty);
 }
 
-// default value for llvm::Type
-// used for implicit returns
-inline auto default_llvm_val(const llvm::Type &ty) -> llvm::Value {
-    return std::visit(
-        overloaded{
-            [](const llvm::type::I1 &) -> llvm::Value {
-                return llvm::i1_false;
-            },
-            [](const llvm::type::I8 &) -> llvm::Value { return llvm::i32(0); },
-            [](const llvm::type::I32 &) -> llvm::Value { return llvm::i32(0); },
-            [](const llvm::type::I64 &) -> llvm::Value {
-                return llvm::i64_zero;
-            },
-            [](const llvm::type::Void &) -> llvm::Value {
-                return llvm::void_val;
-            },
-            [](const llvm::type::Ptr &p) -> llvm::Value {
-                return llvm::value::PtrNull{llvm::type::Ptr{p.pointee}};
-            },
-            [](const auto &) -> llvm::Value { std::unreachable(); },
-        },
-        ty);
-}
-
 // sema::op::Bin → llvm::BinOp or llvm::IcmpOp
 using LLVMBinOp = std::variant<llvm::BinOp, llvm::IcmpOp>;
 constexpr auto sema_binop_to_llvm(sema::op::Bin op) -> LLVMBinOp {
@@ -194,7 +170,7 @@ struct IRLowerer {
                 fn.block(*cur).set_terminator(llvm::instr::Ret{llvm::i64_zero});
             } else {
                 fn.block(*cur).set_terminator(
-                    llvm::instr::Ret{default_llvm_val(fn.ret_ty)});
+                    llvm::instr::Ret{llvm::default_val(fn.ret_ty)});
             }
         }
     }
