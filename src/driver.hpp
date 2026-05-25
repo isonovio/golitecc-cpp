@@ -2,6 +2,7 @@
 #include "compiler_diag.hpp"
 #include "lexing.hpp"
 #include "parsing.hpp"
+#include "sema.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -15,11 +16,12 @@ struct Args {
     std::filesystem::path source_path;
     bool show_lexemes = false;
     bool show_ast = false;
+    bool show_st = false;
 };
 
 inline auto parse_args(int argc, char *argv[]) -> Args {
     if (argc < 2) {
-        std::println(stderr, "usage: golitecc [-L] <source.golite>");
+        std::println(stderr, "usage: golitecc [-L] [-P] [-ST] <source.golite>");
         std::exit(1);
     }
 
@@ -31,6 +33,8 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
             args.show_lexemes = true;
         } else if (sv == "-P") {
             args.show_ast = true;
+        } else if (sv == "-ST") {
+            args.show_st = true;
         } else if (!sv.starts_with('-')) {
             if (!args.source_path.empty()) {
                 std::println(stderr, "golitecc: unexpected argument: {}", sv);
@@ -45,7 +49,7 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
 
     if (args.source_path.empty()) {
         std::println(stderr, "golitecc: no source file specified");
-        std::println(stderr, "usage: golitecc [-L] <source.golite>");
+        std::println(stderr, "usage: golitecc [-L] [-P] [-ST] <source.golite>");
         std::exit(1);
     }
 
@@ -58,20 +62,24 @@ inline auto run(const Args &args) -> void {
         print_diags(lex_result.error());
         std::exit(1);
     }
-    if (args.show_lexemes) {
+    if (args.show_lexemes)
         std::print("{}", lex_result->lexemes.fmt());
-    }
 
     auto parse_result = parse(std::move(*lex_result));
     if (!parse_result) {
         print_diags(parse_result.error());
         std::exit(1);
     }
-    if (args.show_ast) {
+    if (args.show_ast)
         std::print("{}", parse_result->arena.fmt(parse_result->program_root));
-    }
 
-    // TODO: sema(std::move(*parse_result))
+    auto sema_result = analyse(std::move(*parse_result));
+    if (!sema_result) {
+        print_diags(sema_result.error());
+        std::exit(1);
+    }
+    if (args.show_st)
+        std::print("{}", sema_result->global_table.fmt());
 }
 
 } // namespace golite
