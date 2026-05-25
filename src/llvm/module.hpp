@@ -19,6 +19,7 @@ struct StaticStr {
     std::string name; // without @
     std::string cstr; // c"..." encoded including \00
     std::size_t len;  // byte count including \00
+    std::string orig; // original golite string
 
     auto ptr_type() const -> Type {
         return llvm::ptr_type(array_type(t_i8, len));
@@ -84,7 +85,7 @@ struct Module {
     auto add_static_str(std::string str) -> value::GlobalVar {
         auto [cstr, len] = to_cstring(str);
         auto name = std::format("_str_{}", static_strs.size());
-        auto &ss = static_strs.emplace_back(StaticStr{name, cstr, len});
+        auto &ss = static_strs.emplace_back(StaticStr{name, cstr, len, str});
         return ss.global_var();
     }
     auto add_extern_func(ExternFunc fn) -> void {

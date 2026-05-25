@@ -1,6 +1,7 @@
 #pragma once
 #include "../llvm/tossa.hpp"
 #include "diag.hpp"
+#include "phase_codegen.hpp"
 #include "phase_irlower.hpp"
 #include "phase_lexing.hpp"
 #include "phase_parsing.hpp"
@@ -52,9 +53,11 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
                 args.target = Target::StackLlvm;
             } else if (t == "SsaLlvm") {
                 args.target = Target::SsaLlvm;
+            } else if (t == "Arm64") {
+                args.target = Target::Arm64;
             } else {
                 std::println(stderr, "golitecc: unknown target: {}", t);
-                std::println(stderr, "  supported: StackLlvm, SsaLlvm");
+                std::println(stderr, "  supported: StackLlvm, SsaLlvm, Arm64");
                 std::exit(1);
             }
         } else if (!sv.starts_with('-')) {
@@ -109,15 +112,26 @@ inline auto run(const Args &args) -> void {
         lower(std::move(*sema_result), args.source_path.filename().string());
 
     switch (args.target) {
-    case Target::StackLlvm:
-        break; // module already in stack form
-    case Target::SsaLlvm:
-        llvm::to_ssa(ir.module);
+    case Target::StackLlvm: {
+        auto out_path = args.source_path.string() + ".ll";
+        std::ofstream{out_path} << ir.module.fmt();
         break;
     }
-
-    auto out_path = args.source_path.string() + ".ll";
-    std::ofstream{out_path} << ir.module.fmt();
+    case Target::SsaLlvm: {
+        llvm::to_ssa(ir.module);
+        auto out_path = args.source_path.string() + ".ll";
+        std::ofstream{out_path} << ir.module.fmt();
+        break;
+    }
+    case Target::Arm64: {
+        llvm::to_ssa(ir.module);
+        auto arm_prog =
+            codegen(ir.module, args.source_path.filename().string());
+        auto out_path = args.source_path.string() + ".s";
+        std::ofstream{out_path} << arm_prog.fmt();
+        break;
+    }
+    }
 }
 
 } // namespace golite
