@@ -176,8 +176,11 @@ inline auto fmt_instr(const Instr &ins) -> std::string {
     return std::visit(
         overloaded{
             [](const Assign &i) -> std::string {
-                // void calls have no lhs
-                if (type_is<type::Void>(ret_type(i.src)))
+                // no lhs when
+                //  return type is void
+                //  caller discards result
+                if (std::holds_alternative<value::VoidVal>(i.dst) ||
+                    type_is<type::Void>(ret_type(i.src)))
                     return fmt_producing(i.src);
                 return std::format("{} = {}", fmt_val(i.dst),
                                    fmt_producing(i.src));

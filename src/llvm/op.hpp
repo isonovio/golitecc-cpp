@@ -5,7 +5,7 @@
 namespace golite::llvm {
 
 // LLVM arithmetic/logical binary instruction opcodes
-enum class BinOp { Add, Sub, Mul, SDiv, Or, And };
+enum class BinOp { Add, Sub, Mul, SDiv, Or, And, Xor };
 
 // LLVM integer comparison predicates
 enum class IcmpOp { Eq, Ne, Sgt, Slt, Sge, Sle };
@@ -24,6 +24,8 @@ constexpr auto fmt_binop(BinOp op) -> std::string_view {
         return "or";
     case BinOp::And:
         return "and";
+    case BinOp::Xor:
+        return "xor";
     }
     std::unreachable();
 }
