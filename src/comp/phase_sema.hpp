@@ -1,8 +1,10 @@
 #pragma once
 #include "../ast/arena.hpp"
 #include "../ast/node.hpp"
+#include "../sema/op.hpp"
 #include "../sema/phase.hpp"
 #include "../sema/type.hpp"
+#include "../sema/type_info.hpp"
 #include "../st/entry.hpp"
 #include "../st/table.hpp"
 #include "../util/overloaded.hpp"
@@ -10,10 +12,12 @@
 #include "diag.hpp"
 #include "phase.hpp"
 #include "phase_parsing.hpp"
+#include <cstddef>
 #include <expected>
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -22,16 +26,18 @@ namespace golite {
 
 template <> struct Compiler<Phase::Sema> : Compiler<Phase::Parsing> {
     st::Table<sema::Phase::Type> global_table;
+    sema::TypeInfo type_info;
 
-    Compiler(Compiler<Phase::Parsing> &&base, st::Table<sema::Phase::Type> tbl)
+    Compiler(Compiler<Phase::Parsing> &&base, st::Table<sema::Phase::Type> tbl,
+             sema::TypeInfo info)
         : Compiler<Phase::Parsing>{std::move(base)},
-          global_table{std::move(tbl)} {}
+          global_table{std::move(tbl)}, type_info{std::move(info)} {}
 };
 
 namespace detail {
 
-// -- pass 1: symbol resolution -----------------------------------------------
-//  register declared names in st::Table<sema::Phase::Symbol>
+// -- pass 1: symbol resolution ---------------------------------------------
+//  registers names
 
 struct SymbolPass {
     const ast::NodeArena &arena;
@@ -113,8 +119,8 @@ struct SymbolPass {
 };
 
 // -- pass 2: name resolution -----------------------------------------------
-//  convert the table into st::Table<sema::Phase::Type> by populating type info
-//  validates that name references are valid
+//  validate name references
+//  populate the symbol table with type info
 
 struct NamePass {
     const ast::NodeArena &arena;
@@ -139,8 +145,7 @@ struct NamePass {
             Diag{arena.loc_of(loc_id), Phase::Sema, std::move(msg)});
     }
 
-    // Resolve an AST type annotation to a sema::Type.
-    // Returns nullopt and emits an error if a referenced struct is not defined.
+    // ast::node::Type -> sema::Type
     auto resolve_type(ast::node::Type ast_ty, auto loc_id)
         -> std::optional<sema::Type> {
         return std::visit(
@@ -167,18 +172,17 @@ struct NamePass {
 
     auto visit_type_def(ast::node::Id<ast::node::TypeDef> id) -> void {
         const auto &node = std::get<ast::node::TypeDef>(arena.get(id));
-        // Silently skip duplicate types — already errored in symbol pass.
         auto opt_entry = table.add_struct(node.name);
         if (!opt_entry)
-            return;
+            return std::unreachable();
         auto &entry = opt_entry->get();
         for (auto field_id : node.fields) {
             const auto &field =
                 std::get<ast::node::FieldDecl>(arena.get(field_id));
             auto ty = resolve_type(field.type, field_id);
             if (!ty)
-                continue;                         // type error already reported
-            entry.fields.insert(field.name, *ty); // silently skip dup fields
+                continue;
+            entry.fields.insert(field.name, *ty);
         }
     }
 
@@ -188,13 +192,12 @@ struct NamePass {
         if (!ty)
             return;
         for (auto name : node.names)
-            table.add_var(name, *ty); // silently skip duplicate names
+            table.add_var(name, *ty);
     }
 
     auto visit_func_def(ast::node::Id<ast::node::FuncDef> id) -> void {
         const auto &node = std::get<ast::node::FuncDef>(arena.get(id));
 
-        // main-specific constraints
         if (node.name == "main") {
             if (!node.params.empty())
                 error(node.params[0], "main function cannot have parameters");
@@ -202,54 +205,46 @@ struct NamePass {
                 error(id, "main function cannot have return type");
         }
 
-        // Resolve return type (absent ret_type means void)
         auto ret_ty = sema::Type{sema::type::Void{}};
         if (node.ret_type.has_value()) {
             if (auto resolved = resolve_type(*node.ret_type, id))
                 ret_ty = *resolved;
         }
 
-        // Create Type-phase func entry; silently skip duplicates.
         auto opt_entry = table.add_func(node.name, ret_ty);
         if (!opt_entry)
-            return;
+            return std::unreachable();
         auto &func = opt_entry->get();
 
-        // Resolve param types and register them in both params and locals.
         for (auto param_id : node.params) {
             const auto &param =
                 std::get<ast::node::FieldDecl>(arena.get(param_id));
             auto ty = resolve_type(param.type, param_id);
             if (!ty)
                 continue;
-            if (func.params.insert(param.name, *ty)) // silently skip dup params
+            if (func.params.insert(param.name, *ty))
                 func.locals.insert(param.name,
                                    st::entry::Var<sema::Phase::Type>{
                                        .id = param.name, .ty = *ty});
         }
 
-        // Resolve local var types.
         for (auto vd_id : node.local_vars) {
             const auto &vd = std::get<ast::node::VarDecl>(arena.get(vd_id));
             auto ty = resolve_type(vd.type, vd_id);
             if (!ty)
                 continue;
             for (auto name : vd.names)
-                func.locals.insert( // silently skip duplicate local names
-                    name,
-                    st::entry::Var<sema::Phase::Type>{.id = name, .ty = *ty});
+                func.locals.insert(name, st::entry::Var<sema::Phase::Type>{
+                                             .id = name, .ty = *ty});
         }
 
-        // Validate name references in the function body.
-        // Use sym (Symbol-phase) for scope lookups — this avoids cascading
-        // "not declared" errors when a variable's type annotation failed.
         auto sym_func = sym.funcs.get(node.name);
         if (!sym_func)
-            return; // should always exist at this point
+            return;
         visit_stmts(node.body, sym_func->get());
     }
 
-    // -- statement/expression visitors ----------------------------------------
+    // -- statements -------------------------------------------------
 
     auto visit_stmts(const std::vector<ast::node::id::Stmt> &stmts,
                      const st::entry::Func<sema::Phase::Symbol> &func_sym)
@@ -293,10 +288,12 @@ struct NamePass {
                            if (s.expr)
                                visit_expr(*s.expr, func_sym);
                        },
-                       [](const auto &) {}, // defensive: non-stmt nodes
+                       [](const auto &) {},
                    },
                    arena.get(stmt_id));
     }
+
+    // -- expressions -------------------------------------------------
 
     auto visit_expr(ast::node::id::Expr expr_id,
                     const st::entry::Func<sema::Phase::Symbol> &func_sym)
@@ -325,7 +322,6 @@ struct NamePass {
                        },
                        [&](const ast::node::FieldExpr &e) {
                            visit_expr(e.expr, func_sym);
-                           // field existence is checked in the type pass
                        },
                        [&](const ast::node::BinaryExpr &e) {
                            visit_expr(e.lhs, func_sym);
@@ -337,9 +333,283 @@ struct NamePass {
                        [](const ast::node::IntLit &) {},
                        [](const ast::node::BoolLit &) {},
                        [](const ast::node::NilLit &) {},
-                       [](const auto &) {}, // defensive: non-expr nodes
+                       [](const auto &) {},
                    },
                    arena.get(expr_id));
+    }
+};
+
+// -- pass 3: type resolution -----------------------------------------------
+//  infers sema::Type of each ast::node::Expr and stores it in TypeInfo
+//  checks type consistency
+//
+struct TypePass {
+    const ast::NodeArena &arena;
+    const st::Table<sema::Phase::Type> &table;
+    sema::TypeInfo &type_info;
+    Diags &diags;
+
+    auto run(ast::node::Id<ast::node::Program> root) -> void {
+        const auto &prog = std::get<ast::node::Program>(arena.get(root));
+        for (auto fn : prog.func_defs)
+            check_func(fn);
+    }
+
+    auto error(auto loc_id, std::string msg) -> void {
+        diags.push_back(
+            Diag{arena.loc_of(loc_id), Phase::Sema, std::move(msg)});
+    }
+
+    // local-first lookup
+    auto lookup_var(std::string_view name,
+                    const st::entry::Func<sema::Phase::Type> &func)
+        -> std::optional<sema::Type> {
+        if (auto local = func.locals.get(name))
+            return local->get().ty;
+        if (auto global = table.vars.get(name))
+            return global->get().ty;
+        std::unreachable();
+        return std::nullopt;
+    }
+
+    // -- function / statement checking ----------------------------------------
+
+    auto check_func(ast::node::Id<ast::node::FuncDef> id) -> void {
+        const auto &node = std::get<ast::node::FuncDef>(arena.get(id));
+        auto fe = table.funcs.get(node.name);
+        if (!fe)
+            return std::unreachable();
+        check_stmts(node.body, fe->get());
+    }
+
+    auto check_stmts(const std::vector<ast::node::id::Stmt> &stmts,
+                     const st::entry::Func<sema::Phase::Type> &func) -> void {
+        for (auto s : stmts)
+            check_stmt(s, func);
+    }
+
+    auto check_stmt(ast::node::id::Stmt sid,
+                    const st::entry::Func<sema::Phase::Type> &func) -> void {
+        std::visit(
+            overloaded{
+                // -- assign: infer lval, then constrain rval ------------------
+                [&](const ast::node::AssignStmt &s) {
+                    auto lval_ty =
+                        infer(ast::node::id::Expr{s.lhs}, std::nullopt, func);
+                    if (!lval_ty) {
+                        error(ast::node::id::Expr{s.lhs},
+                              "cannot infer type for nil");
+                        return;
+                    }
+                    infer(s.rhs, lval_ty, func);
+                },
+                // -- printf: placeholder count + all args must be int ---------
+                [&](const ast::node::PrintStmt &s) {
+                    auto n_ph = count_d(s.fmt_str);
+                    if (n_ph != s.args.size())
+                        error(sid,
+                              std::format(
+                                  "number of placeholders ({}) does not match "
+                                  "number of expressions ({})",
+                                  n_ph, s.args.size()));
+                    for (auto arg : s.args)
+                        infer(arg, sema::Type{sema::type::Int{}}, func);
+                },
+                // -- scan: lval must be int -----------------------------------
+                [&](const ast::node::ReadStmt &s) {
+                    infer(ast::node::id::Expr{s.lval},
+                          sema::Type{sema::type::Int{}}, func);
+                },
+                // -- delete: expr must be a struct pointer --------------------
+                [&](const ast::node::DeleteStmt &s) {
+                    auto ty = infer(s.expr, std::nullopt, func);
+                    if (!ty) {
+                        error(s.expr, "cannot infer type for nil");
+                        return;
+                    }
+                    if (!std::holds_alternative<sema::type::StructPtr>(*ty))
+                        error(s.expr, "not a struct pointer");
+                },
+                // -- invocation statement: type is discarded ------------------
+                [&](const ast::node::InvocStmt &s) {
+                    infer(ast::node::id::Expr{s.invoc}, std::nullopt, func);
+                },
+                // -- if / for: condition must be bool -------------------------
+                [&](const ast::node::CondStmt &s) {
+                    infer(s.cond, sema::Type{sema::type::Bool{}}, func);
+                    check_stmts(s.then_block, func);
+                    if (s.else_block)
+                        check_stmts(*s.else_block, func);
+                },
+                [&](const ast::node::LoopStmt &s) {
+                    infer(s.cond, sema::Type{sema::type::Bool{}}, func);
+                    check_stmts(s.body, func);
+                },
+                // -- return ---------------------------------------------------
+                [&](const ast::node::ReturnStmt &s) {
+                    bool is_void =
+                        std::holds_alternative<sema::type::Void>(func.ret_ty);
+                    if (s.expr && !is_void) {
+                        infer(*s.expr, func.ret_ty, func);
+                    } else if (!s.expr && !is_void) {
+                        error(sid, "missing return value");
+                    } else if (s.expr && is_void) {
+                        error(sid, "function does not take return value");
+                    }
+                },
+                [](const auto &) {},
+            },
+            arena.get(sid));
+    }
+
+    // -- expr type inference -------------------------------------------------
+    //  if expected != inferred, emit type-mismatch error, return nullopt
+    //  if successful, record type in type_info, return it
+    auto infer(ast::node::id::Expr eid, std::optional<sema::Type> expected,
+               const st::entry::Func<sema::Phase::Type> &func)
+        -> std::optional<sema::Type> {
+
+        auto raw = std::visit(
+            overloaded{
+                [&](const ast::node::IntLit &) -> std::optional<sema::Type> {
+                    return sema::type::Int{};
+                },
+                [&](const ast::node::BoolLit &) -> std::optional<sema::Type> {
+                    return sema::type::Bool{};
+                },
+                [&](const ast::node::NilLit &) -> std::optional<sema::Type> {
+                    return expected; // nil adopts context; nullopt = unknown
+                },
+                [&](const ast::node::VarExpr &e) -> std::optional<sema::Type> {
+                    return lookup_var(e.name, func);
+                },
+                [&](const ast::node::NewExpr &e) -> std::optional<sema::Type> {
+                    return sema::type::StructPtr{e.type_name};
+                },
+                // -- field expr: is not struct, no member field --------------
+                [&](const ast::node::FieldExpr &e)
+                    -> std::optional<sema::Type> {
+                    auto expr_ty = infer(e.expr, std::nullopt, func);
+                    if (!expr_ty)
+                        return std::nullopt;
+                    auto *sptr = std::get_if<sema::type::StructPtr>(&*expr_ty);
+                    if (!sptr) {
+                        error(eid,
+                              std::format("type {} is not a struct pointer",
+                                          sema::fmt_type(*expr_ty)));
+                        return std::nullopt;
+                    }
+                    auto se = table.structs.get(sptr->name);
+                    if (!se) {
+                        std::unreachable(); // name pass err: struct not found
+                        return std::nullopt;
+                    }
+                    auto field_ty = se->get().fields.get(e.field);
+                    if (!field_ty) {
+                        error(eid, std::format("type {} has no field {}",
+                                               sptr->name, e.field));
+                        return std::nullopt;
+                    }
+                    return field_ty->get();
+                },
+                // -- field expr: is not struct, no member field --------------
+                [&](const ast::node::InvocExpr &e)
+                    -> std::optional<sema::Type> {
+                    auto fe = table.funcs.get(e.name);
+                    if (!fe) {
+                        std::unreachable(); // name pass err: func undefined
+                        return std::nullopt;
+                    }
+                    const auto &fentry = fe->get();
+                    if (e.args.size() != fentry.params.size()) {
+                        error(eid,
+                              std::format("function {} expects {} arguments, "
+                                          "but {} were provided",
+                                          e.name, fentry.params.size(),
+                                          e.args.size()));
+                        return std::nullopt;
+                    }
+                    for (std::size_t i = 0; i < e.args.size(); ++i) {
+                        if (!infer(e.args[i], fentry.params.at(i), func))
+                            return std::nullopt;
+                    }
+                    return fentry.ret_ty;
+                },
+                // -- binary expr: lhs then rhs, opeartor-operand mismatch ----
+                [&](const ast::node::BinaryExpr &e)
+                    -> std::optional<sema::Type> {
+                    auto lhs_ty = infer(e.lhs, std::nullopt, func);
+                    std::optional<sema::Type> op_ty;
+                    if (lhs_ty) {
+                        if (!infer(e.rhs, lhs_ty, func))
+                            return std::nullopt;
+                        op_ty = lhs_ty;
+                    } else {
+                        // lhs is nil: derive operand type from rhs instead
+                        auto rhs_ty = infer(e.rhs, std::nullopt, func);
+                        if (!rhs_ty) {
+                            error(e.lhs, "cannot infer type for nil");
+                            return std::nullopt;
+                        }
+                        if (!infer(e.lhs, rhs_ty, func)) // pin nil's type
+                            return std::nullopt;
+                        op_ty = rhs_ty;
+                    }
+                    auto result = sema::binop_result_type(e.op, *op_ty);
+                    if (!result) {
+                        error(eid,
+                              std::format("binary operator {} does not allow "
+                                          "operands of type {}",
+                                          sema::op::fmt_binop(e.op),
+                                          sema::fmt_type(*op_ty)));
+                        return std::nullopt;
+                    }
+                    return result;
+                },
+                // -- unary expr: opeartor-operand mismatch -------------------
+                [&](const ast::node::UnaryExpr &e)
+                    -> std::optional<sema::Type> {
+                    auto operand_ty = infer(e.operand, std::nullopt, func);
+                    if (!operand_ty)
+                        return std::nullopt;
+                    auto result = sema::unop_result_type(e.op, *operand_ty);
+                    if (!result) {
+                        error(eid,
+                              std::format("unary operator {} does not allow "
+                                          "operand of type {}",
+                                          sema::op::fmt_unop(e.op),
+                                          sema::fmt_type(*operand_ty)));
+                        return std::nullopt;
+                    }
+                    return result;
+                },
+                [](const auto &) -> std::optional<sema::Type> {
+                    return std::nullopt;
+                },
+            },
+            arena.get(eid));
+
+        if (!raw)
+            return std::nullopt;
+
+        if (expected && *raw != *expected) {
+            error(eid,
+                  std::format("type mismatch: expected {}, got {}",
+                              sema::fmt_type(*expected), sema::fmt_type(*raw)));
+            return std::nullopt;
+        }
+
+        type_info.set(eid.index, *raw);
+        return raw;
+    }
+
+    // count '%d' in a printf format string.
+    static auto count_d(std::string_view s) -> std::size_t {
+        std::size_t n = 0;
+        for (std::size_t i = 0; i + 1 < s.size(); ++i)
+            if (s[i] == '%' && s[i + 1] == 'd')
+                ++n;
+        return n;
     }
 };
 
@@ -364,7 +634,15 @@ struct NamePass {
     if (!diags.empty())
         return std::unexpected{std::move(diags)};
 
-    return Compiler<Phase::Sema>{std::move(prev), std::move(type_table)};
+    // TypePass
+    auto type_info = sema::TypeInfo{prev.arena.size()};
+    detail::TypePass{prev.arena, type_table, type_info, diags}.run(
+        prev.program_root);
+    if (!diags.empty())
+        return std::unexpected{std::move(diags)};
+
+    return Compiler<Phase::Sema>{std::move(prev), std::move(type_table),
+                                 std::move(type_info)};
 }
 
 } // namespace golite

@@ -1,0 +1,26 @@
+type Vec2 struct { x int; y int; };
+type Vec3 struct { x int; y int; z int; };
+
+func id(a int) int { return a; }
+
+func main() {}
+
+func errors(i int, b bool, v *Vec2) bool {
+    var v3 *Vec3;
+    v3 = new Vec2;         // mismatch: *Vec3 vs *Vec2
+    i = b;                 // mismatch: int vs bool
+    printf("%d %d", b, i); // b is bool, not int
+    printf("%d", i, i);    // 1 placeholder, 2 args
+    scan b;                // b is not int
+    delete i;              // i is not struct ptr
+    if (i) {}              // condition not bool
+    for (i) {}             // condition not bool
+    i = i == b;            // == operand type mismatch
+    i = b == b;            // == disallowed on bool
+    i = -b;                // unary neg on bool
+    i = (new Vec2).z;      // Vec2 has no field z
+    i = b.x;               // bool is not a struct pointer
+    b = id(b);             // wrong arg type
+    b = id(i, i);          // wrong arg count
+    return i;              // return int from bool function
+}
