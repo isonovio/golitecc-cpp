@@ -13,7 +13,7 @@
 
 namespace golite::llvm::instr {
 
-// ── value-producing instructions ────────────────────────────────────────────
+// -- value-producing instructions --------------------------------------------
 //  rhs of Assign
 
 struct Alloca {
@@ -55,7 +55,7 @@ struct Phi {
 using Producing =
     std::variant<Alloca, Load, BinOp, Icmp, Call, Bitcast, Gep, Phi>;
 
-// ── all instructions ─────────────────────────────────────────────────────────
+// -- all instructions ---------------------------------------------------------
 
 struct Assign {
     Value dst;
@@ -83,7 +83,7 @@ struct Mov {
 
 using Instr = std::variant<Assign, Store, Ret, Br1, Br2, Mov>;
 
-// ── format ------------------------------------------------------------------
+// -- format ------------------------------------------------------------------
 
 inline auto ret_type(const Producing &p) -> Type {
     return std::visit(

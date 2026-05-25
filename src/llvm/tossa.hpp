@@ -18,7 +18,7 @@
 
 namespace golite::llvm {
 
-// ── types ────────────────────────────────────────────────────────────────────
+// -- types --------------------------------------------------------------------
 
 // fmt_val(LocalVar) / fmt_val(Register) -> current SSA value
 using VarMap = std::unordered_map<std::string, Value>;
@@ -29,7 +29,7 @@ struct PhiPair {
 // fmt_val(LocalVar) -> PhiPair
 using PhiMap = std::unordered_map<std::string, PhiPair>;
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+// -- helpers ------------------------------------------------------------------
 
 // replace v with its current SSA mapping
 // if not found, return v
@@ -104,7 +104,7 @@ inline auto get_in_vars(InternFunc &fn, const Block &b,
     return in;
 }
 
-// ── resolve instrs ───────────────────────────────────────────────────
+// -- resolve instrs ---------------------------------------------------
 
 // return nullopt if deleted
 inline auto resolve_producing(const instr::Producing &p, const Value &dst,
@@ -194,7 +194,7 @@ inline auto resolve_instr(const instr::Instr &ins, VarMap &vars)
         ins);
 }
 
-// ── passes ──────────────────────────────────────────────────────────────────
+// -- passes ------------------------------------------------------------------
 
 // given InternFunc, linearise it's cfg into reverse post-order
 //  store order by populating block ids in fn.rpo
@@ -246,7 +246,7 @@ inline auto to_ssa(InternFunc &fn) -> void {
     auto outs = std::vector<VarMap>{n};
     auto phi_maps = std::vector<PhiMap>{n};
 
-    // ── fixpoint algorithm
+    // -- fixpoint algorithm
     for (;;) {
         bool changed = false;
         for (auto bid : fn.rpo) {
@@ -271,7 +271,7 @@ inline auto to_ssa(InternFunc &fn) -> void {
             break;
     }
 
-    // ── resolve instrs: remove stack instrs, update registers
+    // -- resolve instrs: remove stack instrs, update registers
     std::vector<VarMap> all_vars(n);
     for (auto bid : fn.rpo) {
         auto &b = fn.blocks[bid];
@@ -294,7 +294,7 @@ inline auto to_ssa(InternFunc &fn) -> void {
         all_vars[bid] = vars;
     }
 
-    // ── update phis to use the correct variables
+    // -- update phis to use the correct variables
     for (auto bid : fn.rpo) {
         for (auto &[key, pair] : phi_maps[bid]) {
             for (auto &[pred_id, val] : pair.phi.entries)
@@ -302,7 +302,7 @@ inline auto to_ssa(InternFunc &fn) -> void {
         }
     }
 
-    // ── prepend phi instructions to the beginning of each block
+    // -- prepend phi instructions to the beginning of each block
     for (auto bid : fn.rpo) {
         auto &b = fn.blocks[bid];
         auto &phi_map = phi_maps[bid];

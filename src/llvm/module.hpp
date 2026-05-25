@@ -33,7 +33,7 @@ struct StaticStr {
     }
 };
 
-// ── Module ------------------------------------------------------------------
+// -- Module ------------------------------------------------------------------
 //  owns the full LLVM IR for one translation unit.
 
 struct Module {

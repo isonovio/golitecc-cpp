@@ -101,7 +101,7 @@ struct IRLowerer {
             lower_func_define(fn);
     }
 
-    // ── declarations ─────────────────────────────────────────────────────────
+    // -- declarations ---------------------------------------------------------
 
     auto lower_type_def(ast::node::Id<ast::node::TypeDef> id) -> void {
         const auto &node = std::get<ast::node::TypeDef>(arena.get(id));
@@ -332,7 +332,7 @@ struct IRLowerer {
             arena.get(sid));
     }
 
-    // ── expressions ──────────────────────────────────────────────────────────
+    // -- expressions ----------------------------------------------------------
 
     auto lower_rval(ast::node::id::Expr eid, std::size_t blk,
                     llvm::InternFunc &fn) -> llvm::Value /* register */ {
@@ -478,7 +478,7 @@ struct IRLowerer {
             arena.get(ast::node::id::Expr{lval_id}));
     }
 
-    // ── helpers ──────────────────────────────────────────────────────────────
+    // -- helpers --------------------------------------------------------------
 
     // lookup: named var -> alloca ptr
     auto lookup_var_ptr(std::string_view name, llvm::InternFunc &fn)
@@ -539,7 +539,7 @@ struct IRLowerer {
 
 } // namespace detail
 
-// ── lower ────────────────────────────────────────────────────────────────────
+// -- lower --------------------------------------------------------------------
 
 [[nodiscard]] inline auto lower(Compiler<Phase::Sema> &&prev,
                                 std::string_view source_name,

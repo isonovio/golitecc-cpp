@@ -14,7 +14,7 @@
 
 namespace golite::llvm {
 
-// ── external function ────────────────────────────────────
+// -- external function ------------------------------------
 
 struct ExternFunc {
     std::string name;
@@ -42,7 +42,7 @@ struct ExternFunc {
     }
 };
 
-// ── built-in extern functions ───────────────────────────────────────────────
+// -- built-in extern functions -----------------------------------------------
 
 inline ExternFunc extern_malloc() {
     return {"malloc", t_ptr_i8(), {t_i32}, false};
@@ -57,7 +57,7 @@ inline ExternFunc extern_scanf() {
     return {"scanf", t_i32, {t_ptr_i8()}, true};
 }
 
-// ── internal function ────────────────────────────────────────
+// -- internal function ----------------------------------------
 
 struct InternFunc {
     std::string_view name;
