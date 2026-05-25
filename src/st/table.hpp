@@ -1,4 +1,5 @@
 #pragma once
+#include "../sema/phase.hpp"
 #include "../util/indexed_map.hpp"
 #include "entry.hpp"
 #include <functional>
@@ -9,91 +10,77 @@
 namespace golite::st {
 
 // global symbol table
-// local tables are represented by funcs->locals
-struct Table {
-    util::indexed_map<std::string_view, entry::Var> vars;
-    util::indexed_map<std::string_view, entry::Struct> structs;
-    util::indexed_map<std::string_view, entry::Func> funcs;
+//  add_ methods
+//      returns nullopt when name collision occurs
+//      only provided for the sema::Phase::Symbol
+template <sema::Phase P> struct Table {
+    util::indexed_map<std::string_view, entry::Var<P>> vars;
+    util::indexed_map<std::string_view, entry::Struct<P>> structs;
+    util::indexed_map<std::string_view, entry::Func<P>> funcs;
 
-    // -- get/set interfaces --------------------------------------------------
-    //  add methods return nullopt when already exists
+    // -- Var -----------------------------------------------------------------
 
-    // -- var
     auto get_var(std::string_view id)
-        -> std::optional<std::reference_wrapper<entry::Var>>;
+        -> std::optional<std::reference_wrapper<entry::Var<P>>> {
+        return vars.get(id);
+    }
     auto add_var(std::string_view id)
-        -> std::optional<std::reference_wrapper<entry::Var>>;
+        -> std::optional<std::reference_wrapper<entry::Var<P>>>
+        requires(P == sema::Phase::Symbol)
+    {
+        return vars.insert(id, entry::Var<P>::make(id));
+    }
 
-    // -- struct
+    // -- Struct --------------------------------------------------------------
+
     auto get_struct(std::string_view id)
-        -> std::optional<std::reference_wrapper<entry::Struct>>;
+        -> std::optional<std::reference_wrapper<entry::Struct<P>>> {
+        return structs.get(id);
+    }
     auto add_struct(std::string_view id)
-        -> std::optional<std::reference_wrapper<entry::Struct>>;
+        -> std::optional<std::reference_wrapper<entry::Struct<P>>>
+        requires(P == sema::Phase::Symbol)
+    {
+        return structs.insert(id, entry::Struct<P>::make(id));
+    }
 
-    // -- func
+    // -- Func -----------------------------------------------------------------
+
     auto get_func(std::string_view id)
-        -> std::optional<std::reference_wrapper<entry::Func>>;
+        -> std::optional<std::reference_wrapper<entry::Func<P>>> {
+        return funcs.get(id);
+    }
     auto add_func(std::string_view id)
-        -> std::optional<std::reference_wrapper<entry::Func>>;
+        -> std::optional<std::reference_wrapper<entry::Func<P>>>
+        requires(P == sema::Phase::Symbol)
+    {
+        return funcs.insert(id, entry::Func<P>::make(id));
+    }
 
-    auto fmt() const -> std::string;
+    // -- fmt ------------------------------------------------------------------
+
+    auto fmt() const -> std::string {
+        auto s = std::string{};
+
+        if (!vars.empty()) {
+            s += "=== Global Variables ===\n";
+            for (const auto &[name, e] : vars)
+                s += e.fmt() + "\n";
+            s += "\n";
+        }
+        if (!structs.empty()) {
+            s += "=== Types ===\n";
+            for (const auto &[name, e] : structs)
+                s += e.fmt() + "\n";
+            s += "\n";
+        }
+        if (!funcs.empty()) {
+            s += "=== Functions ===\n";
+            for (const auto &[name, e] : funcs)
+                s += e.fmt() + "\n";
+        }
+        return s;
+    }
 };
-
-// -- get/add impls -----------------------------------------------------------
-
-inline auto Table::get_var(std::string_view id)
-    -> std::optional<std::reference_wrapper<entry::Var>> {
-    return vars.get(id);
-}
-inline auto Table::add_var(std::string_view id)
-    -> std::optional<std::reference_wrapper<entry::Var>> {
-    return vars.insert(id, entry::Var{.id = id});
-}
-
-inline auto Table::get_struct(std::string_view id)
-    -> std::optional<std::reference_wrapper<entry::Struct>> {
-    return structs.get(id);
-}
-inline auto Table::add_struct(std::string_view id)
-    -> std::optional<std::reference_wrapper<entry::Struct>> {
-    return structs.insert(id, entry::Struct{.id = id});
-}
-
-inline auto Table::get_func(std::string_view id)
-    -> std::optional<std::reference_wrapper<entry::Func>> {
-    return funcs.get(id);
-}
-inline auto Table::add_func(std::string_view id)
-    -> std::optional<std::reference_wrapper<entry::Func>> {
-    return funcs.insert(id, entry::Func{.id = id});
-}
-
-// -- fmt impls ---------------------------------------------------------------
-
-inline auto Table::fmt() const -> std::string {
-    auto s = std::string{};
-
-    if (!vars.empty()) {
-        s += "=== Global Variables ===\n";
-        for (const auto &[name, entry] : vars)
-            s += entry.fmt() + "\n";
-        s += "\n";
-    }
-
-    if (!structs.empty()) {
-        s += "=== Types ===\n";
-        for (const auto &[name, entry] : structs)
-            s += entry.fmt() + "\n";
-        s += "\n";
-    }
-
-    if (!funcs.empty()) {
-        s += "=== Functions ===\n";
-        for (const auto &[name, entry] : funcs)
-            s += entry.fmt() + "\n";
-    }
-
-    return s;
-}
 
 } // namespace golite::st

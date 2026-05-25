@@ -15,9 +15,10 @@
 namespace golite {
 
 template <> struct Compiler<Phase::Sema> : Compiler<Phase::Parsing> {
-    st::Table global_table;
+    st::Table<sema::Phase::Symbol> global_table;
 
-    Compiler(Compiler<Phase::Parsing> &&base, st::Table tbl)
+    Compiler(Compiler<Phase::Parsing> &&base,
+             st::Table<sema::Phase::Symbol> tbl)
         : Compiler<Phase::Parsing>{std::move(base)},
           global_table{std::move(tbl)} {}
 };
@@ -30,7 +31,7 @@ namespace detail {
 
 struct SymbolPass {
     const ast::NodeArena &arena;
-    st::Table &table;
+    st::Table<sema::Phase::Symbol> &table;
     Diags &diags;
 
     auto run(ast::node::Id<ast::node::Program> root) -> void {
@@ -89,15 +90,17 @@ struct SymbolPass {
                 error(param_id, std::format("argument is already defined: {}",
                                             param.name));
             } else {
-                func.locals.insert(param.name,
-                                   st::entry::Var{.id = param.name});
+                func.locals.insert(
+                    param.name,
+                    st::entry::Var<sema::Phase::Symbol>::make(param.name));
             }
         }
 
         for (auto vd_id : node.local_vars) {
             const auto &vd = std::get<ast::node::VarDecl>(arena.get(vd_id));
             for (auto name : vd.names) {
-                if (!func.locals.insert(name, st::entry::Var{.id = name}))
+                if (!func.locals.insert(
+                        name, st::entry::Var<sema::Phase::Symbol>::make(name)))
                     error(vd_id,
                           std::format("variable is already defined: {}", name));
             }
@@ -111,7 +114,7 @@ struct SymbolPass {
 
 [[nodiscard]] inline auto analyse(Compiler<Phase::Parsing> &&prev)
     -> std::expected<Compiler<Phase::Sema>, Diags> {
-    auto table = st::Table{};
+    auto table = st::Table<sema::Phase::Symbol>{};
     auto diags = Diags{};
 
     detail::SymbolPass{prev.arena, table, diags}.run(prev.program_root);

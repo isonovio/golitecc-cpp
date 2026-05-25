@@ -1,84 +1,138 @@
 #pragma once
+#include "../sema/phase.hpp"
 #include "../sema/type.hpp"
 #include "../util/indexed_map.hpp"
 #include <cstddef>
 #include <format>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
 
 namespace golite::st::entry {
 
-// -- entry types -------------------------------------------------------------
+// -- Var ---------------------------------------------------------------------
 
-struct Var {
+template <sema::Phase P> struct Var;
+
+template <> struct Var<sema::Phase::Symbol> {
     std::string_view id;
-    std::optional<sema::Type> ty; // nullopt until name resolution sets it
+
+    static auto make(std::string_view id) -> Var { return {.id = id}; }
+    auto fmt() const -> std::string;
+};
+
+template <> struct Var<sema::Phase::Type> {
+    std::string_view id;
+    sema::Type ty;
 
     auto fmt() const -> std::string;
 };
 
-struct Struct {
-    std::string_view id;
-    // fields: insertion-ordered; type starts nullopt, set during name
-    // resolution.
-    util::indexed_map<std::string_view, std::optional<sema::Type>> fields;
+// -- Struct ------------------------------------------------------------------
 
-    // returns the `*id` semantic type for this struct (constructed on demand).
+template <sema::Phase P> struct Struct;
+
+template <> struct Struct<sema::Phase::Symbol> {
+    std::string_view id;
+    util::indexed_map<std::string_view, std::monostate> fields;
+
+    static auto make(std::string_view id) -> Struct {
+        return {.id = id, .fields = {}};
+    }
+    auto fmt() const -> std::string;
+};
+
+template <> struct Struct<sema::Phase::Type> {
+    std::string_view id;
+    util::indexed_map<std::string_view, sema::Type> fields;
+
     auto ptr_type() const -> sema::Type { return sema::type::StructPtr{id}; }
     auto fmt() const -> std::string;
 };
 
-struct Func {
+// -- Func --------------------------------------------------------------------
+
+template <sema::Phase P> struct Func;
+
+template <> struct Func<sema::Phase::Symbol> {
     std::string_view id;
-    // params: ordered parameter list; type starts nullopt, set during name
-    // resolution.
-    util::indexed_map<std::string_view, std::optional<sema::Type>> params;
-    // ret_ty: nullopt until name resolution (void functions become
-    // sema::Void{}).
-    std::optional<sema::Type> ret_ty;
-    // locals: all in-scope vars (params + local vars) for in-body lookup.
-    // Params are inserted here first; local vars follow.
-    util::indexed_map<std::string_view, Var> locals;
+    util::indexed_map<std::string_view, std::monostate> params;
+    util::indexed_map<std::string_view, Var<sema::Phase::Symbol>> locals;
+
+    static auto make(std::string_view id) -> Func {
+        return {.id = id, .params = {}, .locals = {}};
+    }
+    auto fmt() const -> std::string;
+};
+
+template <> struct Func<sema::Phase::Type> {
+    std::string_view id;
+    util::indexed_map<std::string_view, sema::Type> params;
+    sema::Type ret_ty;
+    util::indexed_map<std::string_view, Var<sema::Phase::Type>> locals;
 
     auto fmt() const -> std::string;
 };
 
 // -- fmt impls ---------------------------------------------------------------
 
-inline auto Var::fmt() const -> std::string {
-    auto ty_str = ty ? sema::fmt_type(*ty) : std::string{"?"};
-    return std::format("var {} {}", id, ty_str);
+inline auto Var<sema::Phase::Symbol>::fmt() const -> std::string {
+    return std::format("var {}", id);
 }
 
-inline auto Struct::fmt() const -> std::string {
+inline auto Var<sema::Phase::Type>::fmt() const -> std::string {
+    return std::format("var {} {}", id, sema::fmt_type(ty));
+}
+
+inline auto Struct<sema::Phase::Symbol>::fmt() const -> std::string {
     auto s = std::format("type {} struct {{", id);
     for (std::size_t i = 0; i < fields.size(); ++i) {
         if (i > 0)
             s += ", ";
-        auto ty_str =
-            fields.at(i) ? sema::fmt_type(*fields.at(i)) : std::string{"?"};
-        s += std::format("{} {}", fields.key_at(i), ty_str);
+        s += fields.key_at(i);
     }
     s += "}";
     return s;
 }
 
-inline auto Func::fmt() const -> std::string {
+inline auto Struct<sema::Phase::Type>::fmt() const -> std::string {
+    auto s = std::format("type {} struct {{", id);
+    for (std::size_t i = 0; i < fields.size(); ++i) {
+        if (i > 0)
+            s += ", ";
+        s += std::format("{} {}", fields.key_at(i),
+                         sema::fmt_type(fields.at(i)));
+    }
+    s += "}";
+    return s;
+}
+
+inline auto Func<sema::Phase::Symbol>::fmt() const -> std::string {
     auto s = std::format("func {}(", id);
     for (std::size_t i = 0; i < params.size(); ++i) {
         if (i > 0)
             s += ", ";
-        auto ty_str =
-            params.at(i) ? sema::fmt_type(*params.at(i)) : std::string{"?"};
-        s += std::format("{} {}", params.key_at(i), ty_str);
+        s += params.key_at(i);
     }
     s += ")";
-    if (ret_ty && !std::holds_alternative<sema::type::Void>(*ret_ty))
-        s += " " + sema::fmt_type(*ret_ty);
-    for (const auto &[name, entry] : locals)
-        s += "\n    " + entry.fmt();
+    for (std::size_t i = 0; i < locals.size(); ++i)
+        s += "\n    " + locals.at(i).fmt();
+    return s;
+}
+
+inline auto Func<sema::Phase::Type>::fmt() const -> std::string {
+    auto s = std::format("func {}(", id);
+    for (std::size_t i = 0; i < params.size(); ++i) {
+        if (i > 0)
+            s += ", ";
+        s += std::format("{} {}", params.key_at(i),
+                         sema::fmt_type(params.at(i)));
+    }
+    s += ")";
+    if (!std::holds_alternative<sema::type::Void>(ret_ty))
+        s += " " + sema::fmt_type(ret_ty);
+    for (std::size_t i = 0; i < locals.size(); ++i)
+        s += "\n    " + locals.at(i).fmt();
     return s;
 }
 
