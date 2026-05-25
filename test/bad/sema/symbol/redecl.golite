@@ -1,0 +1,15 @@
+type Foo struct {
+    x int;
+    x bool;
+};
+type Foo struct {
+    y int;
+};
+var a int;
+var a bool;
+func bar(p int, p bool) {}
+func bar() {}
+func main() {
+    var x int;
+    var x bool;
+}

@@ -1,0 +1,2 @@
+type int struct { x int; };
+func main() {}
