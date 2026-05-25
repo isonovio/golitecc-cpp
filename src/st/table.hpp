@@ -1,5 +1,6 @@
 #pragma once
 #include "../sema/phase.hpp"
+#include "../sema/type.hpp"
 #include "../util/indexed_map.hpp"
 #include "entry.hpp"
 #include <functional>
@@ -9,10 +10,12 @@
 
 namespace golite::st {
 
-// global symbol table
+// global symbol table, parameterised on the sema phase.
+//
 //  add_ methods
-//      returns nullopt when name collision occurs
-//      only provided for the sema::Phase::Symbol
+//      return nullopt when the name was already registered
+//      Symbol phase: add_(id)        — name only; no types yet
+//      Type phase:   add_(id, ...)   — name + fully resolved types
 template <sema::Phase P> struct Table {
     util::indexed_map<std::string_view, entry::Var<P>> vars;
     util::indexed_map<std::string_view, entry::Struct<P>> structs;
@@ -30,6 +33,13 @@ template <sema::Phase P> struct Table {
     {
         return vars.insert(id, entry::Var<P>::make(id));
     }
+    auto add_var(std::string_view id, sema::Type ty)
+        -> std::optional<std::reference_wrapper<entry::Var<P>>>
+        requires(P == sema::Phase::Type)
+    {
+        return vars.insert(id,
+                           entry::Var<sema::Phase::Type>{.id = id, .ty = ty});
+    }
 
     // -- Struct --------------------------------------------------------------
 
@@ -43,6 +53,15 @@ template <sema::Phase P> struct Table {
     {
         return structs.insert(id, entry::Struct<P>::make(id));
     }
+    // Type phase:
+    //  creates an empty entry; caller populates fields.
+    auto add_struct(std::string_view id)
+        -> std::optional<std::reference_wrapper<entry::Struct<P>>>
+        requires(P == sema::Phase::Type)
+    {
+        return structs.insert(
+            id, entry::Struct<sema::Phase::Type>{.id = id, .fields = {}});
+    }
 
     // -- Func -----------------------------------------------------------------
 
@@ -55,6 +74,17 @@ template <sema::Phase P> struct Table {
         requires(P == sema::Phase::Symbol)
     {
         return funcs.insert(id, entry::Func<P>::make(id));
+    }
+    // Type phase:
+    //  creates an empty entry with the resolved return type
+    //  caller populates params and locals.
+    auto add_func(std::string_view id, sema::Type ret_ty)
+        -> std::optional<std::reference_wrapper<entry::Func<P>>>
+        requires(P == sema::Phase::Type)
+    {
+        return funcs.insert(
+            id, entry::Func<sema::Phase::Type>{
+                    .id = id, .params = {}, .ret_ty = ret_ty, .locals = {}});
     }
 
     // -- fmt ------------------------------------------------------------------

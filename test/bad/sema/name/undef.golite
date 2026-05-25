@@ -1,0 +1,8 @@
+var p *Ghost;
+
+func main() {
+    var q *Ghost;
+    x = 1;
+    g();
+    p = new Ghost;
+}
