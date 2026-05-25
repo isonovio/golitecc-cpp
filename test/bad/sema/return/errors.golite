@@ -1,0 +1,25 @@
+// empty body
+func f1() bool {}
+
+// loop return does not count (may execute 0 times)
+func f2() bool {
+    for (true) { return true; }
+}
+
+// if without else does not count
+func f3() bool {
+    if (true) { return true; }
+}
+
+// if+else both return: ok (no error)
+func f4() bool {
+    if (true) { return true; } else { return false; }
+}
+
+// early return covers all paths: ok (no error)
+func f5() bool {
+    return true;
+    return false;
+}
+
+func main() {}

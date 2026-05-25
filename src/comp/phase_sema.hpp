@@ -613,6 +613,62 @@ struct TypePass {
     }
 };
 
+// -- pass 4: return checking -----------------------------------------------
+//  every non-void function must return on all control-flow paths
+
+struct ReturnPass {
+    const ast::NodeArena &arena;
+    Diags &diags;
+
+    auto run(ast::node::Id<ast::node::Program> root) -> void {
+        const auto &prog = std::get<ast::node::Program>(arena.get(root));
+        for (auto fn : prog.func_defs)
+            check_func(fn);
+    }
+
+    auto error(auto loc_id, std::string msg) -> void {
+        diags.push_back(
+            Diag{arena.loc_of(loc_id), Phase::Sema, std::move(msg)});
+    }
+
+    auto check_func(ast::node::Id<ast::node::FuncDef> id) -> void {
+        const auto &node = std::get<ast::node::FuncDef>(arena.get(id));
+        if (!node.ret_type.has_value())
+            return; // void: no return required
+        if (!block_returns(node.body))
+            error(id, "function needs a return value");
+    }
+
+    // true if the block unconditionally returns on every path
+    auto block_returns(const std::vector<ast::node::id::Stmt> &stmts) -> bool {
+        for (auto s : stmts)
+            if (stmt_returns(s))
+                return true;
+        return false;
+    }
+
+    auto stmt_returns(ast::node::id::Stmt sid) -> bool {
+        return std::visit(
+            overloaded{
+                [](const ast::node::ReturnStmt &) -> bool { return true; },
+                [&](const ast::node::CondStmt &s) -> bool {
+                    return block_returns(s.then_block) &&
+                           s.else_block.has_value() &&
+                           block_returns(*s.else_block);
+                },
+                [](const ast::node::AssignStmt &) -> bool { return false; },
+                [](const ast::node::PrintStmt &) -> bool { return false; },
+                [](const ast::node::ReadStmt &) -> bool { return false; },
+                [](const ast::node::DeleteStmt &) -> bool { return false; },
+                [](const ast::node::InvocStmt &) -> bool { return false; },
+                // loops may execute zero times, so body returns do not count
+                [](const ast::node::LoopStmt &) -> bool { return false; },
+                [](const auto &) -> bool { std::unreachable(); },
+            },
+            arena.get(sid));
+    }
+};
+
 } // namespace detail
 
 // -- analyse ----------------------------------------------------------------
@@ -638,6 +694,11 @@ struct TypePass {
     auto type_info = sema::TypeInfo{prev.arena.size()};
     detail::TypePass{prev.arena, type_table, type_info, diags}.run(
         prev.program_root);
+    if (!diags.empty())
+        return std::unexpected{std::move(diags)};
+
+    // ReturnPass
+    detail::ReturnPass{prev.arena, diags}.run(prev.program_root);
     if (!diags.empty())
         return std::unexpected{std::move(diags)};
 
