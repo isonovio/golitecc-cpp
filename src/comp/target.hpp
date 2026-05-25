@@ -4,15 +4,17 @@
 
 namespace golite {
 
-// output target format.
 enum class Target {
-    StackLlvm // stack-based LLVM IR (pre-SSA)
+    StackLlvm, // stack-based LLVM IR (pre-SSA)
+    SsaLlvm,   // register-based SSA LLVM IR
 };
 
 constexpr auto target_name(Target t) -> std::string_view {
     switch (t) {
     case Target::StackLlvm:
         return "StackLlvm";
+    case Target::SsaLlvm:
+        return "SsaLlvm";
     }
     std::unreachable();
 }

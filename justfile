@@ -18,7 +18,7 @@ run *ARGS:
 clean:
     rm -rf {{ BUILD }}
 
-test TARGET="StackLlvm":
+test TARGET="SsaLlvm":
     #!/usr/bin/env fish
     set pass 0
     set fail 0

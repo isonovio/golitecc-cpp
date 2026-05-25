@@ -65,6 +65,7 @@ struct InternFunc {
     std::vector<value::Register> params; // SSA parameter values
     std::unordered_map<std::string, value::LocalVar> local_vars;
     std::vector<Block> blocks;
+    std::vector<std::size_t> rpo; // reverse post-order block ids for to_ssa
     std::size_t reg_cnt = 0;
 
     InternFunc(std::string_view name, Type ret_ty)
@@ -118,8 +119,13 @@ struct InternFunc {
     }
     auto fmt() const -> std::string {
         auto s = std::format("define {} {{\n", fmt_sig());
-        for (const auto &b : blocks)
-            s += b.fmt();
+        if (rpo.empty()) {
+            for (const auto &b : blocks)
+                s += b.fmt();
+        } else {
+            for (auto id : rpo)
+                s += blocks[id].fmt();
+        }
         s += "}";
         return s;
     }

@@ -1,4 +1,5 @@
 #pragma once
+#include "../llvm/tossa.hpp"
 #include "diag.hpp"
 #include "phase_irlower.hpp"
 #include "phase_lexing.hpp"
@@ -20,7 +21,7 @@ struct Args {
     bool show_lexemes = false;
     bool show_ast = false;
     bool show_st = false;
-    Target target = Target::StackLlvm;
+    Target target = Target::SsaLlvm;
 };
 
 inline auto parse_args(int argc, char *argv[]) -> Args {
@@ -49,9 +50,11 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
             auto t = std::string_view{argv[i]};
             if (t == "StackLlvm") {
                 args.target = Target::StackLlvm;
+            } else if (t == "SsaLlvm") {
+                args.target = Target::SsaLlvm;
             } else {
                 std::println(stderr, "golitecc: unknown target: {}", t);
-                std::println(stderr, "  supported: StackLlvm");
+                std::println(stderr, "  supported: StackLlvm, SsaLlvm");
                 std::exit(1);
             }
         } else if (!sv.starts_with('-')) {
@@ -106,13 +109,15 @@ inline auto run(const Args &args) -> void {
         lower(std::move(*sema_result), args.source_path.filename().string());
 
     switch (args.target) {
-    case Target::StackLlvm: {
-        auto out_path = args.source_path.string() + ".ll";
-        auto file = std::ofstream{out_path};
-        file << ir.module.fmt();
+    case Target::StackLlvm:
+        break; // module already in stack form
+    case Target::SsaLlvm:
+        llvm::to_ssa(ir.module);
         break;
     }
-    }
+
+    auto out_path = args.source_path.string() + ".ll";
+    std::ofstream{out_path} << ir.module.fmt();
 }
 
 } // namespace golite
