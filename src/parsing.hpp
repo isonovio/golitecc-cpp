@@ -29,9 +29,8 @@ template <> struct Compiler<Phase::Parsing> : Compiler<Phase::Lexing> {
           program_root{root} {}
 };
 
-// ── parser implementation
-// ─────────────────────────────────────────────────────
-
+// -- parser impl -------------------------------------------------------------
+//
 namespace detail {
 
 struct Parser {
@@ -83,18 +82,15 @@ struct Parser {
         return is<tok::KwInt>() || is<tok::KwBool>() || is<tok::Star>();
     }
 
-    // Widen optional<NodeId<Specific>> to optional<NodeId<StmtTag>>
     template <typename Specific>
     static auto as_stmt(std::optional<NodeId<Specific>> opt)
         -> std::optional<NodeId<StmtTag>> {
         if (!opt)
             return std::nullopt;
-        return *opt; // NodeId<Specific> → NodeId<StmtTag> via converting ctor
+        return *opt;
     }
 
-    // ── grammar rules
-    // ──────────────────────────────────────────────────────────
-
+    // -- grammar rules
     auto parse_type() -> std::optional<TypeNode> {
         if (is<tok::KwInt>()) {
             advance();
@@ -260,8 +256,6 @@ struct Parser {
             auto f = take<tok::Ident>("field name");
             if (!f)
                 return std::nullopt;
-            // NodeId<FieldExpr> implicitly widens to NodeId<ExprTag> on
-            // assignment
             e = arena.alloc(FieldExpr{*e, f->name}, loc);
         }
         return e;
@@ -384,7 +378,6 @@ struct Parser {
         return left;
     }
 
-    // lvalue: ID (DOT ID)* — returns LValueTag (VarExpr or chain of FieldExprs)
     auto parse_lvalue() -> std::optional<NodeId<LValueTag>> {
         auto loc = cur_loc();
         auto name = take<tok::Ident>("identifier");

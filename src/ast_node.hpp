@@ -13,21 +13,21 @@
 
 namespace golite {
 
-// ── node id ─────────────────────────────────────────────────────────────────
+// -- node id -----------------------------------------------------------------
 
-// ── tag types
+// -- tag types
 struct ExprTag {};
 struct StmtTag {};
 struct LValueTag {};
 struct AnyTag {};
 
-// ── traits: forward declarations
+// -- traits: forward declarations
 template <typename N> struct is_expr_node : std::false_type {};
 template <typename N> struct is_stmt_node : std::false_type {};
 template <typename N> struct is_lvalue_node : std::false_type {};
 template <typename N> struct is_any_node : std::false_type {};
 
-// ── concepts
+// -- concepts
 template <typename N>
 concept ExprNode = is_expr_node<N>::value;
 template <typename N>
@@ -37,13 +37,13 @@ concept LValueNode = is_lvalue_node<N>::value;
 template <typename N>
 concept AnyNode = is_any_node<N>::value;
 
-// ── primary template
+// -- primary template
 template <typename N> struct NodeId {
     std::size_t index;
     auto operator==(const NodeId &) const -> bool = default;
 };
 
-// ── tempalte specializations
+// -- tempalte specializations
 template <> struct NodeId<LValueTag> {
     std::size_t index = 0;
     auto operator==(const NodeId &) const -> bool = default;
@@ -83,10 +83,10 @@ using StmtNodeId = NodeId<StmtTag>;
 using LValueNodeId = NodeId<LValueTag>;
 using AnyNodeId = NodeId<AnyTag>;
 
-// ── ast nodes
-// ─────────────────────────────────────────────────────────────────
+// -- ast nodes ---------------------------------------------------------------
 
-// ── ast type nodes
+// -- ast type nodes
+
 struct IntTy {};
 struct BoolTy {};
 struct StructPtrTy {
@@ -94,7 +94,8 @@ struct StructPtrTy {
 };
 using TypeNode = std::variant<IntTy, BoolTy, StructPtrTy>;
 
-// ── expression nodes
+// -- expression nodes
+
 struct BinaryExpr {
     BinOp op;
     NodeId<ExprTag> lhs;
@@ -131,7 +132,8 @@ struct BoolLit {
 };
 struct NilLit {};
 
-// ── statement nodes
+// -- statement nodes
+
 struct AssignStmt {
     NodeId<LValueTag> lhs;
     NodeId<ExprTag> rhs;
@@ -167,7 +169,7 @@ struct ReturnStmt {
     std::optional<NodeId<ExprTag>> expr;
 };
 
-// ── structural nodes
+// -- structural nodes
 
 struct FieldDecl {
     std::string_view name;
@@ -198,7 +200,7 @@ struct Program {
     std::vector<NodeId<FuncDef>> func_defs;
 };
 
-// ── unions ─────────────────────────────────────────────────────────────────
+// -- unions ------------------------------------------------------------------
 
 // -- variants
 using Node =
@@ -207,7 +209,7 @@ using Node =
                  DeleteStmt, CondStmt, LoopStmt, ReturnStmt, InvocStmt,
                  FieldDecl, TypeDef, VarDecl, FuncDef, Program>;
 
-// ── trait specializations
+// -- trait specializations
 template <> struct is_expr_node<BinaryExpr> : std::true_type {};
 template <> struct is_expr_node<UnaryExpr> : std::true_type {};
 template <> struct is_expr_node<VarExpr> : std::true_type {};
@@ -253,7 +255,7 @@ template <> struct is_any_node<VarDecl> : std::true_type {};
 template <> struct is_any_node<FuncDef> : std::true_type {};
 template <> struct is_any_node<Program> : std::true_type {};
 
-// ── formatting ─────────────────────────────────────────────────────────────
+// -- formatting --------------------------------------------------------------
 
 inline auto fmt_type_node(const TypeNode &t) -> std::string {
     return std::visit(overloaded{

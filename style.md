@@ -10,7 +10,7 @@ auto v = std::vector{1, 2, 3};
 - prefer modern alternatives
     - e.g., `std::print`, `std::format`
 
-- use namespaces instead of prefixes
+- use structured names (with namespaces) instead of flatnames
     - e.g., `sema::Type` instead of `SemaType`
 
 ## project
