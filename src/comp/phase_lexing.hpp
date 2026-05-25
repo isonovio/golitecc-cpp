@@ -1,9 +1,9 @@
 #pragma once
+#include "../lex/lexeme.hpp"
+#include "../lex/stream.hpp"
 #include "compiler.hpp"
-#include "compiler_diag.hpp"
-#include "compiler_phase.hpp"
-#include "lexeme.hpp"
-#include "lexeme_stream.hpp"
+#include "diag.hpp"
+#include "phase.hpp"
 #include "source_loc.hpp"
 #include <cctype>
 #include <charconv>

@@ -1,6 +1,6 @@
 #pragma once
-#include "st_entry.hpp"
-#include "util_indexed_map.hpp"
+#include "../util/indexed_map.hpp"
+#include "entry.hpp"
 #include <functional>
 #include <optional>
 #include <string>

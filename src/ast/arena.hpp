@@ -1,8 +1,8 @@
 #pragma once
-#include "ast_node.hpp"
-#include "ast_op.hpp"
-#include "source_loc.hpp"
-#include "util.hpp"
+#include "../comp/source_loc.hpp"
+#include "../util/overloaded.hpp"
+#include "node.hpp"
+#include "op.hpp"
 #include <cstddef>
 #include <format>
 #include <string>

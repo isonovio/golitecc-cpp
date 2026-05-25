@@ -1,4 +1,4 @@
-#include "driver.hpp"
+#include "comp/driver.hpp"
 
 auto main(int argc, char *argv[]) -> int {
     using namespace golite;

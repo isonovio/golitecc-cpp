@@ -1,8 +1,8 @@
 #pragma once
-#include "compiler_diag.hpp"
-#include "lexing.hpp"
-#include "parsing.hpp"
-#include "sema.hpp"
+#include "diag.hpp"
+#include "phase_lexing.hpp"
+#include "phase_parsing.hpp"
+#include "phase_sema.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>

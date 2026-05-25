@@ -1,6 +1,6 @@
 #pragma once
-#include "sema_type.hpp"
-#include "util_indexed_map.hpp"
+#include "../sema/type.hpp"
+#include "../util/indexed_map.hpp"
 #include <cstddef>
 #include <format>
 #include <optional>

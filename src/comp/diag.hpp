@@ -1,5 +1,5 @@
 #pragma once
-#include "compiler_phase.hpp"
+#include "phase.hpp"
 #include "source_loc.hpp"
 #include <cstdio>
 #include <format>

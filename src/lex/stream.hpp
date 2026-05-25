@@ -1,6 +1,6 @@
 #pragma once
+#include "../comp/source_loc.hpp"
 #include "lexeme.hpp"
-#include "source_loc.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <format>
