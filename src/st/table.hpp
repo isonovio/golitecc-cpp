@@ -9,32 +9,32 @@
 namespace golite::st {
 
 // global symbol table
-// local tables are represented by FuncEntry::locals
+// local tables are represented by funcs->locals
 struct Table {
-    util::indexed_map<std::string_view, VarEntry> vars;
-    util::indexed_map<std::string_view, StructEntry> structs;
-    util::indexed_map<std::string_view, FuncEntry> funcs;
+    util::indexed_map<std::string_view, entry::Var> vars;
+    util::indexed_map<std::string_view, entry::Struct> structs;
+    util::indexed_map<std::string_view, entry::Func> funcs;
 
     // -- get/set interfaces --------------------------------------------------
     //  add methods return nullopt when already exists
 
     // -- var
     auto get_var(std::string_view id)
-        -> std::optional<std::reference_wrapper<VarEntry>>;
+        -> std::optional<std::reference_wrapper<entry::Var>>;
     auto add_var(std::string_view id)
-        -> std::optional<std::reference_wrapper<VarEntry>>;
+        -> std::optional<std::reference_wrapper<entry::Var>>;
 
     // -- struct
     auto get_struct(std::string_view id)
-        -> std::optional<std::reference_wrapper<StructEntry>>;
+        -> std::optional<std::reference_wrapper<entry::Struct>>;
     auto add_struct(std::string_view id)
-        -> std::optional<std::reference_wrapper<StructEntry>>;
+        -> std::optional<std::reference_wrapper<entry::Struct>>;
 
     // -- func
     auto get_func(std::string_view id)
-        -> std::optional<std::reference_wrapper<FuncEntry>>;
+        -> std::optional<std::reference_wrapper<entry::Func>>;
     auto add_func(std::string_view id)
-        -> std::optional<std::reference_wrapper<FuncEntry>>;
+        -> std::optional<std::reference_wrapper<entry::Func>>;
 
     auto fmt() const -> std::string;
 };
@@ -42,30 +42,30 @@ struct Table {
 // -- get/add impls -----------------------------------------------------------
 
 inline auto Table::get_var(std::string_view id)
-    -> std::optional<std::reference_wrapper<VarEntry>> {
+    -> std::optional<std::reference_wrapper<entry::Var>> {
     return vars.get(id);
 }
 inline auto Table::add_var(std::string_view id)
-    -> std::optional<std::reference_wrapper<VarEntry>> {
-    return vars.insert(id, VarEntry{.id = id});
+    -> std::optional<std::reference_wrapper<entry::Var>> {
+    return vars.insert(id, entry::Var{.id = id});
 }
 
 inline auto Table::get_struct(std::string_view id)
-    -> std::optional<std::reference_wrapper<StructEntry>> {
+    -> std::optional<std::reference_wrapper<entry::Struct>> {
     return structs.get(id);
 }
 inline auto Table::add_struct(std::string_view id)
-    -> std::optional<std::reference_wrapper<StructEntry>> {
-    return structs.insert(id, StructEntry{.id = id});
+    -> std::optional<std::reference_wrapper<entry::Struct>> {
+    return structs.insert(id, entry::Struct{.id = id});
 }
 
 inline auto Table::get_func(std::string_view id)
-    -> std::optional<std::reference_wrapper<FuncEntry>> {
+    -> std::optional<std::reference_wrapper<entry::Func>> {
     return funcs.get(id);
 }
 inline auto Table::add_func(std::string_view id)
-    -> std::optional<std::reference_wrapper<FuncEntry>> {
-    return funcs.insert(id, FuncEntry{.id = id});
+    -> std::optional<std::reference_wrapper<entry::Func>> {
+    return funcs.insert(id, entry::Func{.id = id});
 }
 
 // -- fmt impls ---------------------------------------------------------------

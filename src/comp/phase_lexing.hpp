@@ -1,6 +1,6 @@
 #pragma once
-#include "../lex/lexeme.hpp"
-#include "../lex/stream.hpp"
+#include "../ls/lexeme.hpp"
+#include "../ls/stream.hpp"
 #include "compiler.hpp"
 #include "diag.hpp"
 #include "phase.hpp"
@@ -24,7 +24,7 @@
 namespace golite {
 
 template <> struct Compiler<Phase::Lexing> {
-    LexemeStream lexemes;
+    ls::LexemeStream lexemes;
 };
 
 [[nodiscard]] inline auto lex(const std::filesystem::path &path)
@@ -39,7 +39,7 @@ template <> struct Compiler<Phase::Lexing> {
     auto source = std::make_unique<std::string>(
         std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{});
 
-    auto stream = LexemeStream{std::move(source)};
+    auto stream = ls::LexemeStream{std::move(source)};
     auto errs = Diags{};
 
     const auto &src = *stream.source;
@@ -64,17 +64,18 @@ template <> struct Compiler<Phase::Lexing> {
         return pos + offset < len ? src[pos + offset] : '\0';
     };
 
-    static const auto keywords = std::unordered_map<std::string_view, Lexeme>{
-        {"type", tok::KwType{}}, {"int", tok::KwInt{}},
-        {"bool", tok::KwBool{}}, {"struct", tok::KwStruct{}},
-        {"var", tok::KwVar{}},   {"func", tok::KwFunc{}},
-        {"true", tok::KwTrue{}}, {"false", tok::KwFalse{}},
-        {"nil", tok::KwNil{}},   {"return", tok::KwReturn{}},
-        {"new", tok::KwNew{}},   {"delete", tok::KwDelete{}},
-        {"scan", tok::KwScan{}}, {"printf", tok::KwPrintf{}},
-        {"if", tok::KwIf{}},     {"else", tok::KwElse{}},
-        {"for", tok::KwFor{}},
-    };
+    static const auto keywords =
+        std::unordered_map<std::string_view, ls::Lexeme>{
+            {"type", ls::tok::KwType{}}, {"int", ls::tok::KwInt{}},
+            {"bool", ls::tok::KwBool{}}, {"struct", ls::tok::KwStruct{}},
+            {"var", ls::tok::KwVar{}},   {"func", ls::tok::KwFunc{}},
+            {"true", ls::tok::KwTrue{}}, {"false", ls::tok::KwFalse{}},
+            {"nil", ls::tok::KwNil{}},   {"return", ls::tok::KwReturn{}},
+            {"new", ls::tok::KwNew{}},   {"delete", ls::tok::KwDelete{}},
+            {"scan", ls::tok::KwScan{}}, {"printf", ls::tok::KwPrintf{}},
+            {"if", ls::tok::KwIf{}},     {"else", ls::tok::KwElse{}},
+            {"for", ls::tok::KwFor{}},
+        };
 
     while (pos < len) {
         auto c = src[pos];
@@ -104,7 +105,7 @@ template <> struct Compiler<Phase::Lexing> {
             if (auto it = keywords.find(text); it != keywords.end())
                 stream.push(it->second, tok_loc);
             else
-                stream.push(tok::Ident{text}, tok_loc);
+                stream.push(ls::tok::Ident{text}, tok_loc);
             continue;
         }
 
@@ -123,7 +124,7 @@ template <> struct Compiler<Phase::Lexing> {
                     tok_loc, Phase::Lexing,
                     std::format("integer literal out of range: {}", text)});
             else
-                stream.push(tok::IntLit{value}, tok_loc);
+                stream.push(ls::tok::IntLit{value}, tok_loc);
             continue;
         }
 
@@ -139,7 +140,7 @@ template <> struct Compiler<Phase::Lexing> {
             auto text = std::string_view{src.data() + start, pos - start};
             if (pos < len) {
                 advance();
-                stream.push(tok::StrLit{text}, tok_loc);
+                stream.push(ls::tok::StrLit{text}, tok_loc);
             } else
                 errs.push_back(Diag{tok_loc, Phase::Lexing,
                                     "unterminated string literal"});
@@ -151,7 +152,7 @@ template <> struct Compiler<Phase::Lexing> {
             if (peek(1) == '&') {
                 advance();
                 advance();
-                stream.push(tok::AndAnd{}, tok_loc);
+                stream.push(ls::tok::AndAnd{}, tok_loc);
             } else {
                 advance();
                 errs.push_back(
@@ -163,7 +164,7 @@ template <> struct Compiler<Phase::Lexing> {
             if (peek(1) == '|') {
                 advance();
                 advance();
-                stream.push(tok::OrOr{}, tok_loc);
+                stream.push(ls::tok::OrOr{}, tok_loc);
             } else {
                 advance();
                 errs.push_back(
@@ -175,10 +176,10 @@ template <> struct Compiler<Phase::Lexing> {
             if (peek(1) == '=') {
                 advance();
                 advance();
-                stream.push(tok::EqEq{}, tok_loc);
+                stream.push(ls::tok::EqEq{}, tok_loc);
             } else {
                 advance();
-                stream.push(tok::Eq{}, tok_loc);
+                stream.push(ls::tok::Eq{}, tok_loc);
             }
             continue;
         }
@@ -186,10 +187,10 @@ template <> struct Compiler<Phase::Lexing> {
             if (peek(1) == '=') {
                 advance();
                 advance();
-                stream.push(tok::BangEq{}, tok_loc);
+                stream.push(ls::tok::BangEq{}, tok_loc);
             } else {
                 advance();
-                stream.push(tok::Bang{}, tok_loc);
+                stream.push(ls::tok::Bang{}, tok_loc);
             }
             continue;
         }
@@ -197,10 +198,10 @@ template <> struct Compiler<Phase::Lexing> {
             if (peek(1) == '=') {
                 advance();
                 advance();
-                stream.push(tok::LtEq{}, tok_loc);
+                stream.push(ls::tok::LtEq{}, tok_loc);
             } else {
                 advance();
-                stream.push(tok::Lt{}, tok_loc);
+                stream.push(ls::tok::Lt{}, tok_loc);
             }
             continue;
         }
@@ -208,10 +209,10 @@ template <> struct Compiler<Phase::Lexing> {
             if (peek(1) == '=') {
                 advance();
                 advance();
-                stream.push(tok::GtEq{}, tok_loc);
+                stream.push(ls::tok::GtEq{}, tok_loc);
             } else {
                 advance();
-                stream.push(tok::Gt{}, tok_loc);
+                stream.push(ls::tok::Gt{}, tok_loc);
             }
             continue;
         }
@@ -220,43 +221,43 @@ template <> struct Compiler<Phase::Lexing> {
         advance();
         switch (c) {
         case '{':
-            stream.push(tok::LBrace{}, tok_loc);
+            stream.push(ls::tok::LBrace{}, tok_loc);
             break;
         case '}':
-            stream.push(tok::RBrace{}, tok_loc);
+            stream.push(ls::tok::RBrace{}, tok_loc);
             break;
         case '(':
-            stream.push(tok::LParen{}, tok_loc);
+            stream.push(ls::tok::LParen{}, tok_loc);
             break;
         case ')':
-            stream.push(tok::RParen{}, tok_loc);
+            stream.push(ls::tok::RParen{}, tok_loc);
             break;
         case '[':
-            stream.push(tok::LBrack{}, tok_loc);
+            stream.push(ls::tok::LBrack{}, tok_loc);
             break;
         case ']':
-            stream.push(tok::RBrack{}, tok_loc);
+            stream.push(ls::tok::RBrack{}, tok_loc);
             break;
         case ';':
-            stream.push(tok::Semi{}, tok_loc);
+            stream.push(ls::tok::Semi{}, tok_loc);
             break;
         case ',':
-            stream.push(tok::Comma{}, tok_loc);
+            stream.push(ls::tok::Comma{}, tok_loc);
             break;
         case '.':
-            stream.push(tok::Dot{}, tok_loc);
+            stream.push(ls::tok::Dot{}, tok_loc);
             break;
         case '+':
-            stream.push(tok::Plus{}, tok_loc);
+            stream.push(ls::tok::Plus{}, tok_loc);
             break;
         case '-':
-            stream.push(tok::Minus{}, tok_loc);
+            stream.push(ls::tok::Minus{}, tok_loc);
             break;
         case '/':
-            stream.push(tok::Slash{}, tok_loc);
+            stream.push(ls::tok::Slash{}, tok_loc);
             break;
         case '*':
-            stream.push(tok::Star{}, tok_loc);
+            stream.push(ls::tok::Star{}, tok_loc);
             break;
         default:
             errs.push_back(Diag{tok_loc, Phase::Lexing,
@@ -264,7 +265,7 @@ template <> struct Compiler<Phase::Lexing> {
         }
     }
 
-    stream.push(tok::Eof{}, SourceLoc{line, col});
+    stream.push(ls::tok::Eof{}, SourceLoc{line, col});
 
     if (!errs.empty())
         return std::unexpected{std::move(errs)};

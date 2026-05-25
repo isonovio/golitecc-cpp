@@ -8,29 +8,29 @@
 #include <string_view>
 #include <variant>
 
-namespace golite::st {
+namespace golite::st::entry {
 
 // -- entry types -------------------------------------------------------------
 
-struct VarEntry {
+struct Var {
     std::string_view id;
     std::optional<sema::Type> ty; // nullopt until name resolution sets it
 
     auto fmt() const -> std::string;
 };
 
-struct StructEntry {
+struct Struct {
     std::string_view id;
     // fields: insertion-ordered; type starts nullopt, set during name
     // resolution.
     util::indexed_map<std::string_view, std::optional<sema::Type>> fields;
 
     // returns the `*id` semantic type for this struct (constructed on demand).
-    auto ptr_type() const -> sema::Type { return sema::StructPtr{id}; }
+    auto ptr_type() const -> sema::Type { return sema::type::StructPtr{id}; }
     auto fmt() const -> std::string;
 };
 
-struct FuncEntry {
+struct Func {
     std::string_view id;
     // params: ordered parameter list; type starts nullopt, set during name
     // resolution.
@@ -40,19 +40,19 @@ struct FuncEntry {
     std::optional<sema::Type> ret_ty;
     // locals: all in-scope vars (params + local vars) for in-body lookup.
     // Params are inserted here first; local vars follow.
-    util::indexed_map<std::string_view, VarEntry> locals;
+    util::indexed_map<std::string_view, Var> locals;
 
     auto fmt() const -> std::string;
 };
 
 // -- fmt impls ---------------------------------------------------------------
 
-inline auto VarEntry::fmt() const -> std::string {
+inline auto Var::fmt() const -> std::string {
     auto ty_str = ty ? sema::fmt_type(*ty) : std::string{"?"};
     return std::format("var {} {}", id, ty_str);
 }
 
-inline auto StructEntry::fmt() const -> std::string {
+inline auto Struct::fmt() const -> std::string {
     auto s = std::format("type {} struct {{", id);
     for (std::size_t i = 0; i < fields.size(); ++i) {
         if (i > 0)
@@ -65,7 +65,7 @@ inline auto StructEntry::fmt() const -> std::string {
     return s;
 }
 
-inline auto FuncEntry::fmt() const -> std::string {
+inline auto Func::fmt() const -> std::string {
     auto s = std::format("func {}(", id);
     for (std::size_t i = 0; i < params.size(); ++i) {
         if (i > 0)
@@ -75,11 +75,11 @@ inline auto FuncEntry::fmt() const -> std::string {
         s += std::format("{} {}", params.key_at(i), ty_str);
     }
     s += ")";
-    if (ret_ty && !std::holds_alternative<sema::Void>(*ret_ty))
+    if (ret_ty && !std::holds_alternative<sema::type::Void>(*ret_ty))
         s += " " + sema::fmt_type(*ret_ty);
     for (const auto &[name, entry] : locals)
         s += "\n    " + entry.fmt();
     return s;
 }
 
-} // namespace golite::st
+} // namespace golite::st::entry

@@ -6,7 +6,7 @@
 #include <string_view>
 #include <variant>
 
-namespace golite {
+namespace golite::ls {
 
 namespace tok {
 
@@ -137,4 +137,4 @@ using Lexeme = std::variant<
                       lex);
 }
 
-} // namespace golite
+} // namespace golite::ls

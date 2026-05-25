@@ -1,5 +1,5 @@
 #pragma once
-#include "../ast/op.hpp"
+#include "../sema/op.hpp"
 #include "../util/overloaded.hpp"
 #include <format>
 #include <optional>
@@ -10,6 +10,7 @@
 
 namespace golite::sema {
 
+namespace type {
 struct Bool {
     auto operator==(const Bool &) const -> bool = default;
 };
@@ -23,16 +24,18 @@ struct StructPtr {
     std::string_view name;
     auto operator==(const StructPtr &) const -> bool = default;
 };
-using Type = std::variant<Bool, Int, Void, StructPtr>;
+} // namespace type
+
+using Type = std::variant<type::Bool, type::Int, type::Void, type::StructPtr>;
 
 // -- format -----------------------------------------------------------------
 
 inline auto fmt_type(const Type &ty) -> std::string {
     return std::visit(overloaded{
-                          [](Bool) -> std::string { return "bool"; },
-                          [](Int) -> std::string { return "int"; },
-                          [](Void) -> std::string { return "void"; },
-                          [](StructPtr s) -> std::string {
+                          [](type::Bool) -> std::string { return "bool"; },
+                          [](type::Int) -> std::string { return "int"; },
+                          [](type::Void) -> std::string { return "void"; },
+                          [](type::StructPtr s) -> std::string {
                               return std::format("*{}", s.name);
                           },
                       },
@@ -41,35 +44,35 @@ inline auto fmt_type(const Type &ty) -> std::string {
 
 // if op works for operand, return type of result
 // otherwise return nullopt
-inline auto binop_result_type(BinOp op, Type operand) -> std::optional<Type> {
+inline auto binop_result_type(op::Bin op, Type operand) -> std::optional<Type> {
     switch (op) {
-    case BinOp::Or:
-    case BinOp::And:
-        if (std::holds_alternative<Bool>(operand))
-            return Bool{};
+    case op::Bin::Or:
+    case op::Bin::And:
+        if (std::holds_alternative<type::Bool>(operand))
+            return type::Bool{};
         return std::nullopt;
 
-    case BinOp::Eq:
-    case BinOp::Neq:
-        if (std::holds_alternative<Int>(operand) ||
-            std::holds_alternative<StructPtr>(operand))
-            return Bool{};
+    case op::Bin::Eq:
+    case op::Bin::Neq:
+        if (std::holds_alternative<type::Int>(operand) ||
+            std::holds_alternative<type::StructPtr>(operand))
+            return type::Bool{};
         return std::nullopt;
 
-    case BinOp::Lt:
-    case BinOp::LtEq:
-    case BinOp::Gt:
-    case BinOp::GtEq:
-        if (std::holds_alternative<Int>(operand))
-            return Bool{};
+    case op::Bin::Lt:
+    case op::Bin::LtEq:
+    case op::Bin::Gt:
+    case op::Bin::GtEq:
+        if (std::holds_alternative<type::Int>(operand))
+            return type::Bool{};
         return std::nullopt;
 
-    case BinOp::Add:
-    case BinOp::Sub:
-    case BinOp::Mul:
-    case BinOp::Div:
-        if (std::holds_alternative<Int>(operand))
-            return Int{};
+    case op::Bin::Add:
+    case op::Bin::Sub:
+    case op::Bin::Mul:
+    case op::Bin::Div:
+        if (std::holds_alternative<type::Int>(operand))
+            return type::Int{};
         return std::nullopt;
     }
     std::unreachable();
@@ -77,15 +80,15 @@ inline auto binop_result_type(BinOp op, Type operand) -> std::optional<Type> {
 
 // if op works for operand, return type of result
 // otherwise return nullopt
-inline auto unop_result_type(UnOp op, Type operand) -> std::optional<Type> {
+inline auto unop_result_type(op::Un op, Type operand) -> std::optional<Type> {
     switch (op) {
-    case UnOp::Not:
-        if (std::holds_alternative<Bool>(operand))
-            return Bool{};
+    case op::Un::Not:
+        if (std::holds_alternative<type::Bool>(operand))
+            return type::Bool{};
         return std::nullopt;
-    case UnOp::Neg:
-        if (std::holds_alternative<Int>(operand))
-            return Int{};
+    case op::Un::Neg:
+        if (std::holds_alternative<type::Int>(operand))
+            return type::Int{};
         return std::nullopt;
     }
     std::unreachable();

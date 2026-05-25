@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace golite {
+namespace golite::ls {
 
 struct LexemeStream {
     std::unique_ptr<std::string> source;
@@ -46,4 +46,4 @@ struct LexemeStream {
     }
 };
 
-} // namespace golite
+} // namespace golite::ls

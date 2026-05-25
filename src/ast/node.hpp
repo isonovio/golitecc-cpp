@@ -1,6 +1,6 @@
 #pragma once
+#include "../sema/op.hpp"
 #include "../util/overloaded.hpp"
-#include "op.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -11,77 +11,73 @@
 #include <variant>
 #include <vector>
 
-namespace golite {
+namespace golite::ast::node {
 
 // -- node id -----------------------------------------------------------------
 
-// -- tag types
-struct ExprTag {};
-struct StmtTag {};
-struct LValueTag {};
-struct AnyTag {};
+// -- tags
+namespace tag {
+struct Expr {};
+struct Stmt {};
+struct LVal {};
+struct Any {};
+} // namespace tag
 
-// -- traits: forward declarations
-template <typename N> struct is_expr_node : std::false_type {};
-template <typename N> struct is_stmt_node : std::false_type {};
-template <typename N> struct is_lvalue_node : std::false_type {};
-template <typename N> struct is_any_node : std::false_type {};
+// -- unions
+template <typename N> struct is_expr : std::false_type {};
+template <typename N> struct is_stmt : std::false_type {};
+template <typename N> struct is_lval : std::false_type {};
+template <typename N> struct is_any : std::false_type {};
+template <typename N>
+concept Expr = is_expr<N>::value;
+template <typename N>
+concept Stmt = is_stmt<N>::value;
+template <typename N>
+concept LVal = is_lval<N>::value;
+template <typename N>
+concept Any = is_any<N>::value;
 
-// -- concepts
-template <typename N>
-concept ExprNode = is_expr_node<N>::value;
-template <typename N>
-concept StmtNode = is_stmt_node<N>::value;
-template <typename N>
-concept LValueNode = is_lvalue_node<N>::value;
-template <typename N>
-concept AnyNode = is_any_node<N>::value;
-
-// -- primary template
-template <typename N> struct NodeId {
+// -- node id
+template <typename N> struct Id {
     std::size_t index;
-    auto operator==(const NodeId &) const -> bool = default;
+    auto operator==(const Id &) const -> bool = default;
 };
-
-// -- tempalte specializations
-template <> struct NodeId<LValueTag> {
+template <> struct Id<tag::LVal> {
     std::size_t index = 0;
-    auto operator==(const NodeId &) const -> bool = default;
+    auto operator==(const Id &) const -> bool = default;
 
-    template <LValueNode N> NodeId(NodeId<N> id) noexcept : index{id.index} {}
+    template <LVal N> Id(Id<N> id) noexcept : index{id.index} {}
 };
-
-template <> struct NodeId<ExprTag> {
+template <> struct Id<tag::Expr> {
     std::size_t index = 0;
-    auto operator==(const NodeId &) const -> bool = default;
+    auto operator==(const Id &) const -> bool = default;
 
-    template <ExprNode N> NodeId(NodeId<N> id) noexcept : index{id.index} {}
+    template <Expr N> Id(Id<N> id) noexcept : index{id.index} {}
 
-    NodeId(NodeId<LValueTag> id) noexcept : index{id.index} {} // LValue <= Expr
+    Id(Id<tag::LVal> id) noexcept : index{id.index} {} // LValue <= Expr
 };
-
-template <> struct NodeId<StmtTag> {
+template <> struct Id<tag::Stmt> {
     std::size_t index = 0;
-    auto operator==(const NodeId &) const -> bool = default;
+    auto operator==(const Id &) const -> bool = default;
 
-    template <StmtNode N> NodeId(NodeId<N> id) noexcept : index{id.index} {}
+    template <Stmt N> Id(Id<N> id) noexcept : index{id.index} {}
 };
-
-template <> struct NodeId<AnyTag> {
+template <> struct Id<tag::Any> {
     std::size_t index = 0;
-    auto operator==(const NodeId &) const -> bool = default;
+    auto operator==(const Id &) const -> bool = default;
 
-    template <AnyNode N> NodeId(NodeId<N> id) noexcept : index{id.index} {}
+    template <Any N> Id(Id<N> id) noexcept : index{id.index} {}
 
-    NodeId(NodeId<ExprTag> id) noexcept : index{id.index} {}   // Expr <= Any
-    NodeId(NodeId<StmtTag> id) noexcept : index{id.index} {}   // Stmt <= Any
-    NodeId(NodeId<LValueTag> id) noexcept : index{id.index} {} // LValue <= Any
+    Id(Id<tag::Expr> id) noexcept : index{id.index} {} // Expr <= Any
+    Id(Id<tag::Stmt> id) noexcept : index{id.index} {} // Stmt <= Any
+    Id(Id<tag::LVal> id) noexcept : index{id.index} {} // LValue <= Any
 };
-
-using ExprNodeId = NodeId<ExprTag>;
-using StmtNodeId = NodeId<StmtTag>;
-using LValueNodeId = NodeId<LValueTag>;
-using AnyNodeId = NodeId<AnyTag>;
+namespace id {
+using Expr = Id<tag::Expr>;
+using Stmt = Id<tag::Stmt>;
+using LVal = Id<tag::LVal>;
+using Any = Id<tag::Any>;
+} // namespace id
 
 // -- ast nodes ---------------------------------------------------------------
 
@@ -92,32 +88,32 @@ struct BoolTy {};
 struct StructPtrTy {
     std::string_view name;
 };
-using TypeNode = std::variant<IntTy, BoolTy, StructPtrTy>;
+using Type = std::variant<IntTy, BoolTy, StructPtrTy>;
 
 // -- expression nodes
 
 struct BinaryExpr {
-    BinOp op;
-    NodeId<ExprTag> lhs;
-    NodeId<ExprTag> rhs;
+    sema::op::Bin op;
+    Id<tag::Expr> lhs;
+    Id<tag::Expr> rhs;
 };
 
 struct UnaryExpr {
-    UnOp op;
-    NodeId<ExprTag> operand;
+    sema::op::Un op;
+    Id<tag::Expr> operand;
 };
 
 struct VarExpr {
     std::string_view name;
 };
 struct FieldExpr {
-    NodeId<ExprTag> expr;
+    Id<tag::Expr> expr;
     std::string_view field;
 };
 
 struct InvocExpr {
     std::string_view name;
-    std::vector<NodeId<ExprTag>> args;
+    std::vector<Id<tag::Expr>> args;
 };
 
 struct NewExpr {
@@ -135,69 +131,69 @@ struct NilLit {};
 // -- statement nodes
 
 struct AssignStmt {
-    NodeId<LValueTag> lhs;
-    NodeId<ExprTag> rhs;
+    Id<tag::LVal> lhs;
+    Id<tag::Expr> rhs;
 };
 
 struct PrintStmt {
     std::string_view fmt_str;
-    std::vector<NodeId<ExprTag>> args;
+    std::vector<Id<tag::Expr>> args;
 };
 
 struct ReadStmt {
-    NodeId<LValueTag> lval;
+    Id<tag::LVal> lval;
 };
 struct DeleteStmt {
-    NodeId<ExprTag> expr;
+    Id<tag::Expr> expr;
 };
 struct InvocStmt {
-    NodeId<InvocExpr> invoc;
+    Id<InvocExpr> invoc;
 };
 
 struct CondStmt {
-    NodeId<ExprTag> cond;
-    std::vector<NodeId<StmtTag>> then_block;
-    std::optional<std::vector<NodeId<StmtTag>>> else_block;
+    Id<tag::Expr> cond;
+    std::vector<Id<tag::Stmt>> then_block;
+    std::optional<std::vector<Id<tag::Stmt>>> else_block;
 };
 
 struct LoopStmt {
-    NodeId<ExprTag> cond;
-    std::vector<NodeId<StmtTag>> body;
+    Id<tag::Expr> cond;
+    std::vector<Id<tag::Stmt>> body;
 };
 
 struct ReturnStmt {
-    std::optional<NodeId<ExprTag>> expr;
+    std::optional<Id<tag::Expr>> expr;
 };
 
 // -- structural nodes
 
 struct FieldDecl {
     std::string_view name;
-    TypeNode type;
+    Type type;
 };
 
 struct TypeDef {
     std::string_view name;
-    std::vector<NodeId<FieldDecl>> fields;
+    std::vector<Id<FieldDecl>> fields;
 };
 
 struct VarDecl {
     std::vector<std::string_view> names;
-    TypeNode type;
+    Type type;
 };
 
 struct FuncDef {
     std::string_view name;
-    std::vector<NodeId<FieldDecl>> params;
-    std::optional<TypeNode> ret_type;
-    std::vector<NodeId<VarDecl>> local_vars;
-    std::vector<NodeId<StmtTag>> body;
+    std::vector<Id<FieldDecl>> params;
+    std::optional<Type> ret_type;
+    std::vector<Id<VarDecl>> local_vars;
+    std::vector<Id<tag::Stmt>> body;
 };
 
 struct Program {
-    std::vector<NodeId<TypeDef>> type_defs;
-    std::vector<NodeId<VarDecl>> var_decls;
-    std::vector<NodeId<FuncDef>> func_defs;
+    std::vector<Id<TypeDef>> type_defs;
+    std::vector<Id<VarDecl>> var_decls;
+    std::vector<Id<FuncDef>> func_defs;
 };
 
 // -- unions ------------------------------------------------------------------
@@ -210,54 +206,54 @@ using Node =
                  FieldDecl, TypeDef, VarDecl, FuncDef, Program>;
 
 // -- trait specializations
-template <> struct is_expr_node<BinaryExpr> : std::true_type {};
-template <> struct is_expr_node<UnaryExpr> : std::true_type {};
-template <> struct is_expr_node<VarExpr> : std::true_type {};
-template <> struct is_expr_node<FieldExpr> : std::true_type {};
-template <> struct is_expr_node<InvocExpr> : std::true_type {};
-template <> struct is_expr_node<NewExpr> : std::true_type {};
-template <> struct is_expr_node<IntLit> : std::true_type {};
-template <> struct is_expr_node<BoolLit> : std::true_type {};
-template <> struct is_expr_node<NilLit> : std::true_type {};
+template <> struct is_expr<BinaryExpr> : std::true_type {};
+template <> struct is_expr<UnaryExpr> : std::true_type {};
+template <> struct is_expr<VarExpr> : std::true_type {};
+template <> struct is_expr<FieldExpr> : std::true_type {};
+template <> struct is_expr<InvocExpr> : std::true_type {};
+template <> struct is_expr<NewExpr> : std::true_type {};
+template <> struct is_expr<IntLit> : std::true_type {};
+template <> struct is_expr<BoolLit> : std::true_type {};
+template <> struct is_expr<NilLit> : std::true_type {};
 
-template <> struct is_stmt_node<AssignStmt> : std::true_type {};
-template <> struct is_stmt_node<PrintStmt> : std::true_type {};
-template <> struct is_stmt_node<ReadStmt> : std::true_type {};
-template <> struct is_stmt_node<DeleteStmt> : std::true_type {};
-template <> struct is_stmt_node<CondStmt> : std::true_type {};
-template <> struct is_stmt_node<LoopStmt> : std::true_type {};
-template <> struct is_stmt_node<ReturnStmt> : std::true_type {};
-template <> struct is_stmt_node<InvocStmt> : std::true_type {};
+template <> struct is_stmt<AssignStmt> : std::true_type {};
+template <> struct is_stmt<PrintStmt> : std::true_type {};
+template <> struct is_stmt<ReadStmt> : std::true_type {};
+template <> struct is_stmt<DeleteStmt> : std::true_type {};
+template <> struct is_stmt<CondStmt> : std::true_type {};
+template <> struct is_stmt<LoopStmt> : std::true_type {};
+template <> struct is_stmt<ReturnStmt> : std::true_type {};
+template <> struct is_stmt<InvocStmt> : std::true_type {};
 
-template <> struct is_lvalue_node<VarExpr> : std::true_type {};
-template <> struct is_lvalue_node<FieldExpr> : std::true_type {};
+template <> struct is_lval<VarExpr> : std::true_type {};
+template <> struct is_lval<FieldExpr> : std::true_type {};
 
-template <> struct is_any_node<BinaryExpr> : std::true_type {};
-template <> struct is_any_node<UnaryExpr> : std::true_type {};
-template <> struct is_any_node<VarExpr> : std::true_type {};
-template <> struct is_any_node<FieldExpr> : std::true_type {};
-template <> struct is_any_node<InvocExpr> : std::true_type {};
-template <> struct is_any_node<NewExpr> : std::true_type {};
-template <> struct is_any_node<IntLit> : std::true_type {};
-template <> struct is_any_node<BoolLit> : std::true_type {};
-template <> struct is_any_node<NilLit> : std::true_type {};
-template <> struct is_any_node<AssignStmt> : std::true_type {};
-template <> struct is_any_node<PrintStmt> : std::true_type {};
-template <> struct is_any_node<ReadStmt> : std::true_type {};
-template <> struct is_any_node<DeleteStmt> : std::true_type {};
-template <> struct is_any_node<CondStmt> : std::true_type {};
-template <> struct is_any_node<LoopStmt> : std::true_type {};
-template <> struct is_any_node<ReturnStmt> : std::true_type {};
-template <> struct is_any_node<InvocStmt> : std::true_type {};
-template <> struct is_any_node<FieldDecl> : std::true_type {};
-template <> struct is_any_node<TypeDef> : std::true_type {};
-template <> struct is_any_node<VarDecl> : std::true_type {};
-template <> struct is_any_node<FuncDef> : std::true_type {};
-template <> struct is_any_node<Program> : std::true_type {};
+template <> struct is_any<BinaryExpr> : std::true_type {};
+template <> struct is_any<UnaryExpr> : std::true_type {};
+template <> struct is_any<VarExpr> : std::true_type {};
+template <> struct is_any<FieldExpr> : std::true_type {};
+template <> struct is_any<InvocExpr> : std::true_type {};
+template <> struct is_any<NewExpr> : std::true_type {};
+template <> struct is_any<IntLit> : std::true_type {};
+template <> struct is_any<BoolLit> : std::true_type {};
+template <> struct is_any<NilLit> : std::true_type {};
+template <> struct is_any<AssignStmt> : std::true_type {};
+template <> struct is_any<PrintStmt> : std::true_type {};
+template <> struct is_any<ReadStmt> : std::true_type {};
+template <> struct is_any<DeleteStmt> : std::true_type {};
+template <> struct is_any<CondStmt> : std::true_type {};
+template <> struct is_any<LoopStmt> : std::true_type {};
+template <> struct is_any<ReturnStmt> : std::true_type {};
+template <> struct is_any<InvocStmt> : std::true_type {};
+template <> struct is_any<FieldDecl> : std::true_type {};
+template <> struct is_any<TypeDef> : std::true_type {};
+template <> struct is_any<VarDecl> : std::true_type {};
+template <> struct is_any<FuncDef> : std::true_type {};
+template <> struct is_any<Program> : std::true_type {};
 
 // -- formatting --------------------------------------------------------------
 
-inline auto fmt_type_node(const TypeNode &t) -> std::string {
+inline auto fmt_type(const Type &t) -> std::string {
     return std::visit(overloaded{
                           [](IntTy) -> std::string { return "int"; },
                           [](BoolTy) -> std::string { return "bool"; },
@@ -268,4 +264,4 @@ inline auto fmt_type_node(const TypeNode &t) -> std::string {
                       t);
 };
 
-} // namespace golite
+} // namespace golite::ast::node

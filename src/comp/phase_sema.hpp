@@ -29,12 +29,12 @@ template <> struct Compiler<Phase::Sema> : Compiler<Phase::Parsing> {
 namespace detail {
 
 struct SymbolPass {
-    const NodeArena &arena;
+    const ast::NodeArena &arena;
     st::Table &table;
     Diags &diags;
 
-    auto run(NodeId<Program> root) -> void {
-        const auto &prog = std::get<Program>(arena.get(root));
+    auto run(ast::node::Id<ast::node::Program> root) -> void {
+        const auto &prog = std::get<ast::node::Program>(arena.get(root));
         for (auto td : prog.type_defs)
             visit_type_def(td);
         for (auto vd : prog.var_decls)
@@ -47,8 +47,8 @@ struct SymbolPass {
         diags.push_back(Diag{arena.loc_of(id), Phase::Sema, std::move(msg)});
     }
 
-    auto visit_type_def(NodeId<TypeDef> id) -> void {
-        const auto &node = std::get<TypeDef>(arena.get(id));
+    auto visit_type_def(ast::node::Id<ast::node::TypeDef> id) -> void {
+        const auto &node = std::get<ast::node::TypeDef>(arena.get(id));
         auto opt_entry = table.add_struct(node.name);
         if (!opt_entry) {
             error(id, std::format("type is already defined: {}", node.name));
@@ -56,23 +56,24 @@ struct SymbolPass {
         }
         auto &entry = opt_entry->get();
         for (auto field_id : node.fields) {
-            const auto &field = std::get<FieldDecl>(arena.get(field_id));
+            const auto &field =
+                std::get<ast::node::FieldDecl>(arena.get(field_id));
             if (!entry.fields.insert(field.name))
                 error(field_id,
                       std::format("field is already defined: {}", field.name));
         }
     }
 
-    auto visit_global_var_decl(NodeId<VarDecl> id) -> void {
-        const auto &node = std::get<VarDecl>(arena.get(id));
+    auto visit_global_var_decl(ast::node::Id<ast::node::VarDecl> id) -> void {
+        const auto &node = std::get<ast::node::VarDecl>(arena.get(id));
         for (auto name : node.names) {
             if (!table.add_var(name))
                 error(id, std::format("variable is already defined: {}", name));
         }
     }
 
-    auto visit_func_def(NodeId<FuncDef> id) -> void {
-        const auto &node = std::get<FuncDef>(arena.get(id));
+    auto visit_func_def(ast::node::Id<ast::node::FuncDef> id) -> void {
+        const auto &node = std::get<ast::node::FuncDef>(arena.get(id));
         auto opt_entry = table.add_func(node.name);
         if (!opt_entry) {
             error(id,
@@ -82,19 +83,21 @@ struct SymbolPass {
         auto &func = opt_entry->get();
 
         for (auto param_id : node.params) {
-            const auto &param = std::get<FieldDecl>(arena.get(param_id));
+            const auto &param =
+                std::get<ast::node::FieldDecl>(arena.get(param_id));
             if (!func.params.insert(param.name)) {
                 error(param_id, std::format("argument is already defined: {}",
                                             param.name));
             } else {
-                func.locals.insert(param.name, st::VarEntry{.id = param.name});
+                func.locals.insert(param.name,
+                                   st::entry::Var{.id = param.name});
             }
         }
 
         for (auto vd_id : node.local_vars) {
-            const auto &vd = std::get<VarDecl>(arena.get(vd_id));
+            const auto &vd = std::get<ast::node::VarDecl>(arena.get(vd_id));
             for (auto name : vd.names) {
-                if (!func.locals.insert(name, st::VarEntry{.id = name}))
+                if (!func.locals.insert(name, st::entry::Var{.id = name}))
                     error(vd_id,
                           std::format("variable is already defined: {}", name));
             }
