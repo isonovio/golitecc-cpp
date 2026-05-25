@@ -17,3 +17,40 @@ run *ARGS:
 
 clean:
     rm -rf {{ BUILD }}
+
+test TARGET="StackLlvm":
+    #!/usr/bin/env fish
+    set pass 0
+    set fail 0
+    set tmp (mktemp)
+
+    for dir in test/benchmarks/*/
+        set name (basename $dir)
+        set src $dir$name.golite
+
+        printf "TEST    %-20s" $name
+
+        {{ BUILD }}{{ BINARY }} -T {{ TARGET }} $src 2>/dev/null
+        set ll $src.ll
+
+        if not test -f $ll
+            printf " FAIL (compile)\n"
+            set fail (math $fail + 1)
+            continue
+        end
+
+        lli $ll < $dir/input > $tmp 2>/dev/null
+        rm -f $ll
+
+        if diff -q $tmp $dir/output >/dev/null 2>&1
+            printf " PASS\n"
+            set pass (math $pass + 1)
+        else
+            printf " FAIL\n"
+            set fail (math $fail + 1)
+            diff -y --suppress-common-lines $tmp $dir/output
+        end
+    end
+
+    rm -f $tmp
+    printf "\npassed: %d  failed: %d\n" $pass $fail
