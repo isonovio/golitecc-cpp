@@ -11,8 +11,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <optional>
 #include <print>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -28,15 +31,13 @@ struct Args {
 };
 
 inline auto parse_args(int argc, char *argv[]) -> Args {
-    if (argc < 2) {
-        std::println(stderr, "usage: golitecc [-L] [-P] [-ST] [-T <target>] "
-                             "[-O1] <source.golite>");
-        std::exit(1);
-    }
+    static constexpr auto usage =
+        "usage: golitecc [-L] [-P] [-ST] [-T <target>] [-O1] <source.golite>";
 
     auto args = Args{};
+    auto error = std::optional<std::string>{};
 
-    for (auto i = 1; i < argc; ++i) {
+    for (auto i = 1; i < argc && !error; ++i) {
         auto sv = std::string_view{argv[i]};
         if (sv == "-L") {
             args.show_lexemes = true;
@@ -46,39 +47,39 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
             args.show_st = true;
         } else if (sv == "-T") {
             if (++i >= argc) {
-                std::println(stderr, "golitecc: missing target after -T");
-                std::exit(1);
-            }
-            auto t = std::string_view{argv[i]};
-            if (t == "StackLlvm") {
-                args.target = Target::StackLlvm;
-            } else if (t == "SsaLlvm") {
-                args.target = Target::SsaLlvm;
-            } else if (t == "Arm64") {
-                args.target = Target::Arm64;
+                error = "missing target after -T";
             } else {
-                std::println(stderr, "golitecc: unknown target: {}", t);
-                std::println(stderr, "  supported: StackLlvm, SsaLlvm, Arm64");
-                std::exit(1);
+                auto t = std::string_view{argv[i]};
+                if (t == "StackLlvm")
+                    args.target = Target::StackLlvm;
+                else if (t == "SsaLlvm")
+                    args.target = Target::SsaLlvm;
+                else if (t == "Arm64")
+                    args.target = Target::Arm64;
+                else
+                    error =
+                        std::format("unknown target '{}' "
+                                    "(supported: StackLlvm, SsaLlvm, Arm64)",
+                                    t);
             }
         } else if (sv == "-O1") {
             args.opt_level = 1;
         } else if (!sv.starts_with('-')) {
-            if (!args.source_path.empty()) {
-                std::println(stderr, "golitecc: unexpected argument: {}", sv);
-                std::exit(1);
-            }
-            args.source_path = sv;
+            if (!args.source_path.empty())
+                error = std::format("unexpected argument '{}'", sv);
+            else
+                args.source_path = sv;
         } else {
-            std::println(stderr, "golitecc: unknown flag: {}", sv);
-            std::exit(1);
+            error = std::format("unknown flag '{}'", sv);
         }
     }
 
-    if (args.source_path.empty()) {
-        std::println(stderr, "golitecc: no source file specified");
-        std::println(stderr, "usage: golitecc [-L] [-P] [-ST] [-T <target>] "
-                             "[-O1] <source.golite>");
+    if (!error && args.source_path.empty())
+        error = "no source file specified";
+
+    if (error) {
+        std::println(stderr, "golitecc: {}", *error);
+        std::println(stderr, "{}", usage);
         std::exit(1);
     }
 
