@@ -4,6 +4,7 @@
 #include "phase_codegen.hpp"
 #include "phase_irlower.hpp"
 #include "phase_lexing.hpp"
+#include "phase_optimize.hpp"
 #include "phase_parsing.hpp"
 #include "phase_sema.hpp"
 #include "target.hpp"
@@ -23,13 +24,13 @@ struct Args {
     bool show_ast = false;
     bool show_st = false;
     Target target = Target::SsaLlvm;
+    int opt_level = 0;
 };
 
 inline auto parse_args(int argc, char *argv[]) -> Args {
     if (argc < 2) {
-        std::println(
-            stderr,
-            "usage: golitecc [-L] [-P] [-ST] [-T <target>] <source.golite>");
+        std::println(stderr, "usage: golitecc [-L] [-P] [-ST] [-T <target>] "
+                             "[-O1] <source.golite>");
         std::exit(1);
     }
 
@@ -60,6 +61,8 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
                 std::println(stderr, "  supported: StackLlvm, SsaLlvm, Arm64");
                 std::exit(1);
             }
+        } else if (sv == "-O1") {
+            args.opt_level = 1;
         } else if (!sv.starts_with('-')) {
             if (!args.source_path.empty()) {
                 std::println(stderr, "golitecc: unexpected argument: {}", sv);
@@ -74,9 +77,8 @@ inline auto parse_args(int argc, char *argv[]) -> Args {
 
     if (args.source_path.empty()) {
         std::println(stderr, "golitecc: no source file specified");
-        std::println(
-            stderr,
-            "usage: golitecc [-L] [-P] [-ST] [-T <target>] <source.golite>");
+        std::println(stderr, "usage: golitecc [-L] [-P] [-ST] [-T <target>] "
+                             "[-O1] <source.golite>");
         std::exit(1);
     }
 
@@ -119,12 +121,14 @@ inline auto run(const Args &args) -> void {
     }
     case Target::SsaLlvm: {
         llvm::to_ssa(ir.module);
+        optimize_ir(ir.module, args.opt_level);
         auto out_path = args.source_path.string() + ".ll";
         std::ofstream{out_path} << ir.module.fmt();
         break;
     }
     case Target::Arm64: {
         llvm::to_ssa(ir.module);
+        optimize_ir(ir.module, args.opt_level);
         auto arm_prog =
             codegen(ir.module, args.source_path.filename().string());
         auto out_path = args.source_path.string() + ".s";
